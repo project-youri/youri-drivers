@@ -68,7 +68,7 @@ needs_exe_wrapper = true
 pkg_config_libdir = '$WORK/shims'
 
 [built-in options]
-c_args = ['-fno-emulated-tls', '-I' + '$WORK' + '/shims/include',
+c_args = ['-fno-emulated-tls', '-D__TERMUX__', '-I' + '$WORK' + '/shims/include',
           '-DHAVE_STRUCT_TIMESPEC', '-DHAVE_DLFCN_H', '-UHAVE_SECURE_GETENV', '-UHAVE_QSORT_S',
           '-include', 'fcntl.h', '-include', 'time.h']
 cpp_args = ['-fno-emulated-tls', '-I' + '$WORK' + '/shims/include',

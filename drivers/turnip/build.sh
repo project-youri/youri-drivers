@@ -22,7 +22,7 @@ export VARIANT
 if [ -z "$MESA_COMMIT" ] && [ -n "${mesa_before:-}" ]; then
   _t="$(mktemp -d)"
   git -C "$_t" init -q
-  git -C "$_t" fetch -q --shallow-since="${mesa_before%%T*}" https://gitlab.freedesktop.org/mesa/mesa.git refs/heads/main
+  git -C "$_t" fetch -q --shallow-since="$(date -u -d "${mesa_before} - 7 days" +%Y-%m-%d)" https://gitlab.freedesktop.org/mesa/mesa.git refs/heads/main
   MESA_COMMIT="$(git -C "$_t" rev-list -1 --before="$mesa_before" FETCH_HEAD)"
   rm -rf "$_t"
   [ -n "$MESA_COMMIT" ] || { echo "no Mesa commit before $mesa_before" >&2; exit 1; }

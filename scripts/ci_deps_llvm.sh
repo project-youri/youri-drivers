@@ -22,3 +22,7 @@ cmake -S "$T/tr" -B "$T/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTA
 sudo ninja -C "$T/build" install
 sudo ldconfig
 pkg-config --modversion LLVMSPIRVLib
+
+# malisx2 builds Rust code for Android: the target's std and bindgen 0.71.1 (0.72.0, 0.73.x are broken for it).
+rustup target add aarch64-linux-android
+cargo install bindgen-cli --version 0.71.1 --locked
