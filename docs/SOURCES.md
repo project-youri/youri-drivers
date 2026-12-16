@@ -1,45 +1,47 @@
 # Upstream sources
 
-Chosen sources per driver slot. Names are `owner/repo`. "verified" means the license file or the
-repository metadata was read; "unread" means it still has to be checked before any file is taken.
+Chosen sources per driver slot. Names are `owner/repo`. License notes come from reading the
+repository's license file at the pinned commit ("read") or from repository metadata ("metadata").
+"none found" means no license file at the top of the tree: all rights stay with the author, so we
+do not copy or redistribute anything from it until the author gives a license.
 Our own repo is GPL-3.0, so MIT, BSD, Apache-2.0 and GPL-3.0 code can come in with its notice kept.
 GPL-2.0-only code cannot.
 
-## Mali: panvk
+## Mali: panvk and malisx2
 
-| Repo | License | Role |
-|---|---|---|
-| JimVulkan/mali-panvk | MIT (verified) | main source, pinned in `drivers/panvk/UPSTREAM` |
-| bmdhacks/malisx2 | MIT (verified) | second driver, decide after the Vulkan test on G57; v9 has no geometry or tessellation |
-| zenithblue-oss/panvk-kbase-android | mixed, has GPL-2.0-only headers | patches and profiles only |
-| MineGraph-bilibili/panvk-Android (fork) | unread | patches only, reports of crashes on some devices |
+| Repo | Pin | License | Use |
+|---|---|---|---|
+| JimVulkan/mali-panvk | 58f2c55 | MIT, read | built in `drivers/panvk` |
+| bmdhacks/malisx2 | 11f03ca | MIT, read | `drivers/malisx2`, build script not run yet |
+| zenithblue-oss/panvk-kbase-android | | mixed, GPL-2.0-only kernel headers | reference only |
+| MineGraph-bilibili/panvk-Android | 9e72149 | none found | reference only |
 
 ## Adreno: turnip
 
-| Repo | License | Role |
-|---|---|---|
-| whitebelyash/mesa-unified (branch turnip/gen8) | MIT, per-file SPDX (verified) | Mesa tree with gen8 support |
-| The412Banner/Banners-Turnip | GPL-3.0 (verified) | daily builds, build scripts |
-| StevenMXZ/Adreno-Tools-Drivers | GPL-3.0 (verified) | unified build, gen8 patches |
-| WinNative-Emu/Drivers | GPL-3.0 (verified) | patch checks, maintenance notes |
-| Alliance-Sky/turnip-peanuts-native | MIT (metadata) | A6xx to A8xx builds, KGSL power patches |
-| TomerGamerTV/adreno-vulkan-drivers | MIT (metadata) | small build script |
-| klacson84-crypto/AdrenoToolsDriversAnthony | GPL-3.0 (metadata) | build script, new |
-| faux123/turnip-faux123-driver | not stated | Adreno 8xx fixes, read before taking anything |
-| seph1709/turnip-a6xx-ubwc | not stated | UBWC on A6xx and A7xx |
-| huner-c/android10-turnip-compat | not stated | Android 10 compatibility layer |
+| Repo | Pin | License | Use |
+|---|---|---|---|
+| StevenMXZ/Adreno-Tools-Drivers | 1d4a3f2 | GPL-3.0, read | copied: build script and patches in `drivers/turnip/vendor/stevenmxz` |
+| The412Banner/Banners-Turnip | 9fdd8ff | GPL-3.0, read | copied in part: `vendor/banners` (A710/A720/A722, A825/A850, docs) |
+| WinNative-Emu/Drivers | c71f600 | GPL-3.0, read | copied in part: `vendor/winnative` |
+| whitebelyash/mesa-unified (branch turnip/gen8) | 9c7e022 | Mesa tree, MIT with per-file SPDX | reference for gen8 work |
+| faux123/turnip-faux123-driver | 27953a9 | MIT, read | reference, A8xx fixes |
+| huner-c/android10-turnip-compat | 78ee20b | BSD-2-Clause, read | reference, Android 10 compatibility layer |
+| Alliance-Sky/turnip-peanuts-native | | MIT, metadata | reference |
+| TomerGamerTV/adreno-vulkan-drivers | | MIT, metadata | reference |
+| klacson84-crypto/AdrenoToolsDriversAnthony | | GPL-3.0, metadata | reference |
+| seph1709/turnip-a6xx-ubwc | 4b0aa2a | none found | reference only |
 
 ## Vulkan wrapper
 
-| Repo | License | Role |
-|---|---|---|
-| leegao/bionic-vulkan-wrapper | unread | Winlator Bionic wrapper for Mali, old Adreno and Xclipse |
-| Pipetto-crypto/mesa (branch wrapper-25) | unread | Mesa based wrapper |
-| amphora-build/wrapper-bionic | unread | standalone Bionic wrapper |
-| mexicanbr0auth/bionic-vulkan-wrapper-powervr | unread | fork with a PowerVR fix |
+| Repo | Pin | License | Use |
+|---|---|---|---|
+| Pipetto-crypto/mesa (branch wrapper-25) | ac54448 | Mesa tree, no separate file | first candidate, check SPDX headers |
+| leegao/bionic-vulkan-wrapper (branch wrapper) | 3abf487 | none found | blocked until the author gives a license |
+| amphora-build/wrapper-bionic | b83b056 | none found | blocked |
+| mexicanbr0auth/bionic-vulkan-wrapper-powervr | | none found | blocked |
 
 ## Loader (host app, not built here)
 
-| Repo | License | Role |
+| Repo | License | Use |
 |---|---|---|
 | bylaws/libadrenotools | BSD-2-Clause | custom driver loader |

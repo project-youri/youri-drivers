@@ -1,0 +1,4 @@
+repo=The412Banner/Banners-Turnip
+commit=9fdd8ff
+license=GPL-3.0
+copied=patches for A710/A720/A722, A825/A850 entries, MIO/UNCHARTED fixes, docs; not wired into our build

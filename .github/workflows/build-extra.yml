@@ -1,0 +1,43 @@
+name: Build extra drivers
+
+# Manual only. These builds have not been run yet; expect to fix them on the first try.
+on:
+  workflow_dispatch:
+    inputs:
+      driver:
+        description: turnip or malisx2
+        required: true
+        default: turnip
+      variant:
+        description: Turnip variant (a7xx, a7xx-oneui, a8xx, a8xx-patched, unified)
+        required: false
+        default: unified
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build unzip flex bison git perl python3-pip glslang-tools curl zip pkg-config
+          pip install --break-system-packages "meson>=1.7" mako pyyaml packaging
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        if: inputs.driver == 'malisx2'
+        with:
+          ndk-version: r28c
+      - name: Build
+        env:
+          VARIANT: ${{ inputs.variant }}
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash drivers/${{ inputs.driver }}/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.driver }}
+          path: out/

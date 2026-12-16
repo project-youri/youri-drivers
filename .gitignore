@@ -1,0 +1,4 @@
+build/
+out/
+drivers/turnip/vendor/*/turnip_workdir/
+__pycache__/

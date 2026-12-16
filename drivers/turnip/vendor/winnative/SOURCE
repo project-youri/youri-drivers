@@ -1,0 +1,4 @@
+repo=WinNative-Emu/Drivers
+commit=c71f600
+license=GPL-3.0
+copied=maintenance notes, patch verification, a few apply scripts; not wired into our build

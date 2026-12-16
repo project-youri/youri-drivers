@@ -1,11 +1,21 @@
-# Turnip (Adreno), reserved
+# Turnip (Adreno)
 
-No build yet. Plan:
+Built from Mesa with a patch stack. Everything under `vendor/` is copied from GPL-3.0 community repos
+with its license and credits kept. Each folder has a `SOURCE` file with the repo and commit it came from.
 
-1. One upstream Mesa pin plus a patch stack in `patches/` (newer GPU generations, chip IDs, gralloc fixes).
-2. Aim for a single unified package covering A6xx to A8xx. If one cannot work, split per generation
-   and let the manifest list each build with its `gpu_families`.
-3. Same layout as `drivers/panvk`: `UPSTREAM`, `patches/`, `build.sh`.
+| Folder | From | Wired into `build.sh` |
+|---|---|---|
+| `vendor/stevenmxz` | StevenMXZ/Adreno-Tools-Drivers | yes: build script and patches for A6xx, A7xx, A8xx and the `unified` variant |
+| `vendor/banners` | The412Banner/Banners-Turnip | no: A710/A720/A722 patches, A825/A850 entries, game fixes, docs |
+| `vendor/winnative` | WinNative-Emu/Drivers | no: patch verification, a few apply scripts |
 
-When the first build exists, set the driver in `manifest.json` from `reserved` to `untested`
-(`scripts/manifest.py set-build` does it automatically).
+Variants: `a7xx`, `a7xx-oneui`, `a8xx`, `a8xx-patched`, `unified` (default).
+
+```
+VARIANT=unified bash drivers/turnip/build.sh
+```
+
+Status: nothing here has been built or run on a device by us yet. `vendor/banners` holds the only
+patches for A710, A720 and A722; wiring them in needs a test on one of those chips first.
+
+Extra Adreno sources that are listed but not copied are in `docs/SOURCES.md`.

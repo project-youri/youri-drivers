@@ -8,10 +8,47 @@
       "kind": "vulkan-icd",
       "library": "libvulkan_panfrost.so",
       "gpu_vendor": "arm",
-      "gpu_families": ["mali-g57", "mali-g68", "mali-g310", "mali-g610"],
+      "gpu_families": [
+        "mali-g57",
+        "mali-g68",
+        "mali-g310",
+        "mali-g610"
+      ],
       "status": "untested",
       "env": {},
       "notes": "Kernel driver kbase (/dev/mali0). Not yet verified on Unisoc T606.",
+      "channels": {
+        "nightly": null,
+        "stable": null
+      }
+    },
+    {
+      "id": "malisx2",
+      "name": "malisx2 (Mali, kbase)",
+      "kind": "vulkan-icd",
+      "library": "libvulkan_malisx2.so",
+      "gpu_vendor": "arm",
+      "gpu_families": [
+        "mali-g31",
+        "mali-g51",
+        "mali-g52",
+        "mali-g76",
+        "mali-g57",
+        "mali-g68",
+        "mali-g77",
+        "mali-g78",
+        "mali-g310",
+        "mali-g510",
+        "mali-g610",
+        "mali-g710",
+        "mali-g615",
+        "mali-g715",
+        "mali-g620",
+        "mali-g720"
+      ],
+      "status": "reserved",
+      "env": {},
+      "notes": "No geometry or tessellation shaders on G57 (v9); may not run DXVK. Measure first.",
       "channels": {
         "nightly": null,
         "stable": null
@@ -23,10 +60,14 @@
       "kind": "vulkan-icd",
       "library": "libvulkan_freedreno.so",
       "gpu_vendor": "qualcomm",
-      "gpu_families": ["adreno-6xx", "adreno-7xx", "adreno-8xx"],
+      "gpu_families": [
+        "adreno-6xx",
+        "adreno-7xx",
+        "adreno-8xx"
+      ],
       "status": "reserved",
       "env": {},
-      "notes": "Slot reserved. One unified build is the goal; per-generation builds are the fallback.",
+      "notes": "Vendored build and patches. Variants: a7xx, a7xx-oneui, a8xx, a8xx-patched, unified. Not built by us yet.",
       "channels": {
         "nightly": null,
         "stable": null

@@ -1,0 +1,4 @@
+repo=StevenMXZ/Adreno-Tools-Drivers
+commit=1d4a3f2
+license=GPL-3.0
+copied=build_turnip.sh, patches/, CREDITS.md, LICENSE
