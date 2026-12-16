@@ -19,3 +19,5 @@ VARIANT=unified bash drivers/turnip/build.sh
 their license and credits but are not wired into `build.sh` yet.
 
 Extra Adreno sources that are listed but not copied are in `docs/SOURCES.md`.
+
+Mesa is not taken from main as it is today: `UPSTREAM` has `mesa_before`, the time the pinned upstream ref was committed, and `build.sh` uses the last Mesa main commit before it.
