@@ -1,43 +1,40 @@
 name: Sync upstream pins
 
+# Weekly (Mondays): moves UPSTREAM pins to the latest upstream commit and pushes straight
+# to main (no pull request). Unchanged upstreams are skipped. The unified build is started
+# explicitly because pushes made with GITHUB_TOKEN do not trigger other workflows.
 on:
   schedule:
-    - cron: "0 5 * * 1"
+    - cron: "0 5 * * 1"   # weekly, Mondays
   workflow_dispatch:
 
 permissions:
   contents: write
-  pull-requests: write
+  actions: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        driver: [panvk, turnip, malisx2]
     steps:
       - uses: actions/checkout@v4
-      - name: Move pin
-        id: pin
+      - name: Move pins
+        id: sync
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          out="$(bash scripts/sync_upstream.sh "${{ matrix.driver }}")"
-          echo "$out"
-          echo "result=$out" >> "$GITHUB_OUTPUT"
-      - name: Open PR
-        if: startsWith(steps.pin.outputs.result, 'changed')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          br="sync/${{ matrix.driver }}"
+          changed=0
+          for drv in panvk turnip malisx2; do
+            out="$(bash scripts/sync_upstream.sh "$drv")"
+            echo "$drv: $out"
+            case "$out" in changed*) changed=1 ;; esac
+          done
+          if [ "$changed" = 0 ]; then
+            echo "Nothing changed upstream; no update."
+            exit 0
+          fi
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git checkout -B "$br"
-          git commit -am "${{ matrix.driver }}: move upstream pin"
-          git push -f origin "$br"
-          gh pr create --base main --head "$br" \
-            --title "${{ matrix.driver }}: move upstream pin" \
-            --body "Automatic pin update. The build workflow must pass before merge." \
-            || gh pr edit "$br" --body "Automatic pin update. The build workflow must pass before merge."
+          git commit -am "sync: move upstream pins"
+          git pull --rebase origin main
+          git push origin main
+          gh workflow run build-unified.yml --ref main
