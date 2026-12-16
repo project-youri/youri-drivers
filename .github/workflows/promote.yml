@@ -1,0 +1,29 @@
+name: Promote to stable
+
+# Manual only. Needs an on-device test report committed under reports/.
+on:
+  workflow_dispatch:
+    inputs:
+      driver:
+        description: Driver id
+        required: true
+      report:
+        description: Path of the test report in this repo
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Promote
+        run: |
+          python3 scripts/manifest.py promote \
+            --driver "${{ inputs.driver }}" --report "${{ inputs.report }}"
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -am "${{ inputs.driver }}: promote nightly to stable"
+          git push

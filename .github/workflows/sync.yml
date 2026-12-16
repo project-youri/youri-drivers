@@ -1,0 +1,43 @@
+name: Sync upstream pins
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [panvk]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move pin
+        id: pin
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          out="$(bash scripts/sync_upstream.sh "${{ matrix.driver }}")"
+          echo "$out"
+          echo "result=$out" >> "$GITHUB_OUTPUT"
+      - name: Open PR
+        if: startsWith(steps.pin.outputs.result, 'changed')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          br="sync/${{ matrix.driver }}"
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -B "$br"
+          git commit -am "${{ matrix.driver }}: move upstream pin"
+          git push -f origin "$br"
+          gh pr create --base main --head "$br" \
+            --title "${{ matrix.driver }}: move upstream pin" \
+            --body "Automatic pin update. The build workflow must pass before merge." \
+            || gh pr edit "$br" --body "Automatic pin update. The build workflow must pass before merge."

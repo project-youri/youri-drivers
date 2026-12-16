@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "repo": "project-youri/youri-drivers",
+  "drivers": [
+    {
+      "id": "panvk",
+      "name": "PanVK (Mesa, Mali)",
+      "kind": "vulkan-icd",
+      "library": "libvulkan_panfrost.so",
+      "gpu_vendor": "arm",
+      "gpu_families": ["mali-g57", "mali-g68", "mali-g310", "mali-g610"],
+      "status": "untested",
+      "env": {},
+      "notes": "Kernel driver kbase (/dev/mali0). Not yet verified on Unisoc T606.",
+      "channels": {
+        "nightly": null,
+        "stable": null
+      }
+    },
+    {
+      "id": "turnip",
+      "name": "Turnip (Mesa, Adreno)",
+      "kind": "vulkan-icd",
+      "library": "libvulkan_freedreno.so",
+      "gpu_vendor": "qualcomm",
+      "gpu_families": ["adreno-6xx", "adreno-7xx", "adreno-8xx"],
+      "status": "reserved",
+      "env": {},
+      "notes": "Slot reserved. One unified build is the goal; per-generation builds are the fallback.",
+      "channels": {
+        "nightly": null,
+        "stable": null
+      }
+    },
+    {
+      "id": "wrapper",
+      "name": "Vulkan wrapper layer",
+      "kind": "vulkan-layer",
+      "library": "libvulkan_wrapper.so",
+      "gpu_vendor": "any",
+      "gpu_families": [],
+      "status": "reserved",
+      "env": {},
+      "notes": "Only needed if DXVK 2.x requires it on top of PanVK.",
+      "channels": {
+        "nightly": null,
+        "stable": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+name: Build drivers
+
+on:
+  pull_request:
+    paths: ["drivers/**", "scripts/**", "manifest.json"]
+  push:
+    branches: [main]
+    paths: ["drivers/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/manifest.py validate
+
+  panvk:
+    needs: manifest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r29
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build python3-pip glslang-tools zip \
+            llvm-21-dev clang-21 libclang-21-dev libclc-21-dev libllvmspirvlib-21-dev \
+            llvm-spirv-21 bison flex
+          pip install --break-system-packages "meson>=1.4" mako packaging pyyaml
+      - name: Build
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash drivers/panvk/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panvk
+          path: out/
+
+      # Nightly publish: only from main. Stable is never touched here.
+      - name: Publish nightly
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source out/BUILD_INFO
+          tag="nightly-panvk-${version}"
+          gh release create "$tag" "out/${asset}" --prerelease \
+            --title "panvk ${version} (nightly)" --notes "Nightly build. Not tested on device."
+          python3 scripts/manifest.py set-build --driver panvk \
+            --version "$version" --tag "$tag" --asset "$asset" --sha256 "$sha256"
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -am "panvk: nightly ${version}"
+          git push
