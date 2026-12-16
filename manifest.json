@@ -18,7 +18,16 @@
       "env": {},
       "notes": "Kernel driver kbase (/dev/mali0). Not yet verified on Unisoc T606.",
       "channels": {
-        "nightly": null,
+        "nightly": {
+          "tag": "nightly",
+          "builds": {
+            "default": {
+              "version": "58f2c55+p0",
+              "asset": "youri-panvk.zip",
+              "sha256": "af1688edfc1778a8c995b06253ce24466099493ee4d462784c86c3d56545c33b"
+            }
+          }
+        },
         "stable": null
       }
     },
