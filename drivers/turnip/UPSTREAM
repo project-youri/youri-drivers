@@ -2,4 +2,6 @@ repo=StevenMXZ/Adreno-Tools-Drivers
 ref=1d4a3f2
 vendored=yes
 mesa_commit=
+# Mesa main at the time the pinned upstream ref was committed; its patches are written for that tree.
+mesa_before=2026-12-13T19:30:00Z
 license=GPL-3.0

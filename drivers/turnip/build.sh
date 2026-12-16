@@ -14,9 +14,21 @@ OUT="${OUT:-$ROOT/out}"
 VARIANT="${VARIANT:-unified}"
 
 # shellcheck disable=SC1091
-source <(grep -E '^(mesa_commit|ref)=' "$HERE/UPSTREAM")
+source <(grep -E '^(mesa_commit|mesa_before|ref)=' "$HERE/UPSTREAM")
 export MESA_COMMIT="${MESA_COMMIT:-${mesa_commit:-}}"
 export VARIANT
+# No explicit pin: take the last Mesa main commit before mesa_before, because the vendored patches
+# break on newer Mesa main (see docs/PATCHES.md). Only the history since that day is fetched.
+if [ -z "$MESA_COMMIT" ] && [ -n "${mesa_before:-}" ]; then
+  _t="$(mktemp -d)"
+  git -C "$_t" init -q
+  git -C "$_t" fetch -q --shallow-since="${mesa_before%%T*}" https://gitlab.freedesktop.org/mesa/mesa.git refs/heads/main
+  MESA_COMMIT="$(git -C "$_t" rev-list -1 --before="$mesa_before" FETCH_HEAD)"
+  rm -rf "$_t"
+  [ -n "$MESA_COMMIT" ] || { echo "no Mesa commit before $mesa_before" >&2; exit 1; }
+  echo "Mesa pinned to $MESA_COMMIT (last main commit before $mesa_before)"
+  export MESA_COMMIT
+fi
 # The vendored script calls this after its own variant patches (our patch series, docs/PATCHES.md).
 export YOURI_APPLY="$ROOT/scripts/apply_patches.sh"
 export YOURI_PATCH_DIR="$HERE/patches"

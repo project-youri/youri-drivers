@@ -27,9 +27,14 @@ FULL_REF="$(git -C "$WORK/src" rev-parse HEAD)"
 bash "$ROOT/scripts/apply_patches.sh" "$WORK/src" "$HERE/patches"
 
 # wrapper-bionic ships the Bionic shims (libdrm/xcb headers, stubs, .pc files) as shims.zip.
-if [ -f "$WORK/src/shims.zip" ]; then
-  unzip -q "$WORK/src/shims.zip" -d "$WORK"
+# The other candidates do not carry it, so take the one from wrapper-bionic.
+SHIMS_ZIP="$WORK/src/shims.zip"
+if [ ! -f "$SHIMS_ZIP" ]; then
+  git clone --depth 1 --quiet https://github.com/amphora-build/wrapper-bionic.git "$WORK/shims-src"
+  SHIMS_ZIP="$WORK/shims-src/shims.zip"
 fi
+[ -f "$SHIMS_ZIP" ] || { echo "wrapper: shims.zip not found" >&2; exit 1; }
+unzip -q "$SHIMS_ZIP" -d "$WORK"
 
 CLANG_DIR="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/lib/clang"
 CLANG_VER="$(ls "$CLANG_DIR" 2>/dev/null | sort -V | tail -n1)"

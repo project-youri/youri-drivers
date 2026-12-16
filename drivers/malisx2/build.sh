@@ -34,7 +34,7 @@ git -C mesa fetch -q --depth 1 "https://github.com/bmdhacks/armsx2-turnip.git" "
 git -C mesa checkout -q FETCH_HEAD
 
 # The upstream cross file names a fixed NDK path; point it at ours.
-sed "s#~/Android/Sdk/ndk/28.2.13676358#${ANDROID_NDK_HOME}#g" cross/android-aarch64.ini > "$WORK/android-aarch64.ini"
+sed -E "s#^ndk = '[^']*'#ndk = '${ANDROID_NDK_HOME}'#" cross/android-aarch64.ini > "$WORK/android-aarch64.ini"
 meson setup build-android --cross-file "$WORK/android-aarch64.ini" -Dpoly=enabled
 ninja -C build-android
 
