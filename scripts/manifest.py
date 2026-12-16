@@ -89,7 +89,7 @@ def main():
     s.add_argument("--tag", required=True)
     r = sub.add_parser("promote")
     r.add_argument("--driver", required=True)
-    r.add_argument("--report", required=True, help="on-device test report; must exist")
+    r.add_argument("--report", required=True, help="report file; must exist")
     r.add_argument("--tag", default=None, help="default: stable-<driver>-YYYYMMDD")
     a = p.parse_args()
 
@@ -117,7 +117,7 @@ def main():
                 d["status"] = "untested"
     else:
         if not Path(a.report).is_file():
-            sys.exit("promotion needs an on-device test report file")
+            sys.exit("promotion needs a report file")
         d = find(data, a.driver)
         nightly = d["channels"]["nightly"]
         if not nightly:

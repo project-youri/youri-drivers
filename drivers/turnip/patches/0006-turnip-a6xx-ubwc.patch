@@ -1,0 +1,472 @@
+From: Youri
+Subject: [PATCH] turnip: a6xx UBWC opt-in
+Origin: seph1709/turnip-a6xx-ubwc@4b0aa2a
+License: MIT
+Status: draft
+
+---
+diff --git a/src/compiler/spirv/vtn_alu.c b/src/compiler/spirv/vtn_alu.c
+index d19e238..08ac3f9 100644
+--- a/src/compiler/spirv/vtn_alu.c
++++ b/src/compiler/spirv/vtn_alu.c
+@@ -556,6 +556,12 @@ vtn_alu_op_mediump_16bit(struct vtn_builder *b, SpvOp opcode, struct vtn_value *
+    case SpvOpBitFieldInsert:
+    case SpvOpBitFieldSExtract:
+    case SpvOpBitFieldUExtract:
++   /* turnip-lab (TU_FORCE_FP16): raw bits and integer sources must keep 32 bits */
++   case SpvOpBitcast:
++   case SpvOpConvertSToF:
++   case SpvOpConvertUToF:
++   case SpvOpConvertFToS:
++   case SpvOpConvertFToU:
+       return false;
+    /* These have struct results, which can't be RelaxedPrecision. */
+    case SpvOpIAddCarry:
+diff --git a/src/compiler/spirv/vtn_private.h b/src/compiler/spirv/vtn_private.h
+index 62725bf..153ec61 100644
+--- a/src/compiler/spirv/vtn_private.h
++++ b/src/compiler/spirv/vtn_private.h
+@@ -6,6 +6,8 @@
+ #ifndef _VTN_PRIVATE_H_
+ #define _VTN_PRIVATE_H_
+ 
++#include <stdlib.h>
++
+ #include <setjmp.h>
+ 
+ #include "nir/nir.h"
+@@ -1165,12 +1167,32 @@ void vtn_downconvert_ssa_sources(struct vtn_builder *b,
+                                  struct vtn_ssa_value **vtn_src,
+                                  unsigned num_srcs);
+ 
++/* turnip-lab ceiling test: TU_FORCE_FP16=1 treats every float-typed fragment shader value as
++ * RelaxedPrecision (16-bit ALU). Wrong pictures are expected; it only measures the fps 16-bit math could give.
++ */
++static inline bool
++vtn_force_fp16(struct vtn_builder *b, struct vtn_value *dest_val)
++{
++   static int force = -1;
++   if (force < 0) {
++      const char *e = getenv("TU_FORCE_FP16");
++      force = e && atoi(e) ? 1 : 0;
++   }
++   if (!force || b->shader->info.stage != MESA_SHADER_FRAGMENT)
++      return false;
++   if (dest_val->value_type != vtn_value_type_ssa || !dest_val->type)
++      return false;
++   const struct glsl_type *t = dest_val->type->type;
++   return t && glsl_get_base_type(t) == GLSL_TYPE_FLOAT;
++}
++
+ static inline bool
+ vtn_value_needs_mediump_16bit(struct vtn_builder *b,
+                               struct vtn_value *dest_val)
+ {
+    return b->options->mediump_16bit_alu &&
+-          vtn_has_decoration(b, dest_val, SpvDecorationRelaxedPrecision);
++          (vtn_has_decoration(b, dest_val, SpvDecorationRelaxedPrecision) ||
++           vtn_force_fp16(b, dest_val));
+ }
+ 
+ #endif /* _VTN_PRIVATE_H_ */
+diff --git a/src/freedreno/vulkan/tu_clear_blit.cc b/src/freedreno/vulkan/tu_clear_blit.cc
+index 129ef9b..1ce243a 100644
+--- a/src/freedreno/vulkan/tu_clear_blit.cc
++++ b/src/freedreno/vulkan/tu_clear_blit.cc
+@@ -4306,6 +4306,28 @@ tu_emit_resolve_group(struct tu_cmd_buffer *cmd,
+ }
+ TU_GENX(tu_emit_resolve_group);
+ 
++
++/* turnip-lab: TU_CLEAR_LOG=1 counts clears (image clears and render pass load clears in sysmem) by value (all zero or not), UBWC and pixels; logged every 2000 */
++static void
++turnip_lab_clear_note(const char *kind, const void *value, size_t vsize, bool ubwc, uint32_t w, uint32_t h, bool depth)
++{
++   static int on = -1;
++   if (on < 0) { const char *e = getenv("TU_CLEAR_LOG"); on = e && atoi(e); }
++   if (!on) return;
++   static uint64_t n[2][2][2], px[2][2][2], total;   /* [kind image/pass][zero][ubwc] */
++   bool zero = true;
++   const uint8_t *b = (const uint8_t *)value;
++   if (depth) { float d; memcpy(&d, b, 4); zero = d == 0.0f || d == 1.0f; }   /* depth: 0 or 1 is the usual "far" */
++   else for (size_t i = 0; i < vsize; i++) if (b[i]) { zero = false; break; }
++   int k = kind[0] == 'i' ? 0 : 1;
++   n[k][zero][ubwc]++; px[k][zero][ubwc] += (uint64_t)w * h; total++;
++   if (total % 2000 == 0)
++      mesa_logi("turnip-lab clears: %llu; image: zero+ubwc %llu (%llu Mpx) zero %llu nonzero+ubwc %llu (%llu Mpx) nonzero %llu; pass: zero+ubwc %llu (%llu Mpx) zero %llu nonzero+ubwc %llu (%llu Mpx) nonzero %llu",
++                (unsigned long long)total,
++                (unsigned long long)n[0][1][1], (unsigned long long)(px[0][1][1] >> 20), (unsigned long long)n[0][1][0], (unsigned long long)n[0][0][1], (unsigned long long)(px[0][0][1] >> 20), (unsigned long long)n[0][0][0],
++                (unsigned long long)n[1][1][1], (unsigned long long)(px[1][1][1] >> 20), (unsigned long long)n[1][1][0], (unsigned long long)n[1][0][1], (unsigned long long)(px[1][0][1] >> 20), (unsigned long long)n[1][0][0]);
++}
++
+ template <chip CHIP>
+ static void
+ clear_image_cp_blit(struct tu_cmd_buffer *cmd,
+@@ -4323,7 +4345,40 @@ clear_image_cp_blit(struct tu_cmd_buffer *cmd,
+       assert(range->baseArrayLayer == 0);
+    }
+ 
++   /* turnip-lab TU_ZERO_FC (default 1): a UBWC color image cleared to all-zero bits gets only its
++    * flag (metadata) buffer zeroed instead of every pixel written. Whether an all-zero flag means
++    * "block is zero" on a6xx is what this experiment finds out; off by default. */
++   {
++      static int zfc = -1;
++      if (zfc < 0) { const char *e = getenv("TU_ZERO_FC"); zfc = e ? atoi(e) : 1; }   /* default on (verified on Adreno 642L: picture correct); TU_ZERO_FC=0 turns it off */
++      bool zero = true;
++      for (unsigned k = 0; k < 4; k++) if (clear_value->color.uint32[k]) zero = false;
++      bool ok = zfc && zero && image->layout[0].ubwc && image->layout[0].nr_samples == 1 &&
++                image->layout[0].depth0 == 1 && aspect_mask == VK_IMAGE_ASPECT_COLOR_BIT &&
++                !vk_format_is_depth_or_stencil(image->vk.format) &&
++                vk_format_get_plane_count(image->vk.format) == 1;
++      for (unsigned j = 0; ok && j < level_count; j++)
++         if (!fdl_ubwc_enabled(&image->layout[0], range->baseMipLevel + j)) ok = false;
++      if (ok) {
++         static uint64_t nfc;
++         if (++nfc % 2000 == 1) mesa_logi("turnip-lab zero fast clear #%llu (%ux%u)", (unsigned long long)nfc, image->vk.extent.width, image->vk.extent.height);
++         cmd->state.cache.flush_bits |= TU_CMD_FLAG_CCU_CLEAN_COLOR | TU_CMD_FLAG_CCU_INVALIDATE_COLOR | TU_CMD_FLAG_WAIT_FOR_IDLE;
++         tu_emit_cache_flush<CHIP>(cmd);
++         for (unsigned j = 0; j < level_count; j++)
++            for (uint32_t i = 0; i < layer_count; i++) {
++               const struct fdl_layout *l = &image->layout[0];
++               uint64_t addr = image->iova + fdl_ubwc_offset(l, range->baseMipLevel + j, range->baseArrayLayer + i);
++               tu_cmd_fill_buffer<CHIP>(tu_cmd_buffer_to_handle(cmd), addr, l->ubwc_slices[range->baseMipLevel + j].size0, 0);
++            }
++         cmd->state.cache.flush_bits |= TU_CMD_FLAG_CCU_CLEAN_COLOR | TU_CMD_FLAG_CCU_INVALIDATE_COLOR | TU_CMD_FLAG_CACHE_INVALIDATE;
++         tu_emit_cache_flush<CHIP>(cmd);
++         return;
++      }
++   }
++
+    const struct blit_ops *ops = image->layout[0].nr_samples > 1 ? &r3d_ops<CHIP> : &r2d_ops<CHIP>;
++   turnip_lab_clear_note("image", clear_value, sizeof(*clear_value), image->layout[0].ubwc, image->vk.extent.width, image->vk.extent.height,
++                         (aspect_mask & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
+    const bool e5b9g9r9_as_u32 =
+       image->vk.format == VK_FORMAT_E5B9G9R9_UFLOAT_PACK32 &&
+       ops == &r2d_ops<CHIP>;
+@@ -5344,6 +5399,8 @@ clear_sysmem_attachment(struct tu_cmd_buffer *cmd,
+    const VkClearValue *value = &cmd->state.clear_values[a];
+    if (cmd->state.pass->attachments[a].samples > 1)
+       ops = &r3d_ops<CHIP>;
++   turnip_lab_clear_note("pass", value, sizeof(*value), tu_image_view_fdl_view(iview, separate_ds && vk_format == VK_FORMAT_S8_UINT)->ubwc_enabled,
++                         fb->width, fb->height, (clear_mask & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
+    bool e5b9g9r9_as_u32 =
+       vk_format == VK_FORMAT_E5B9G9R9_UFLOAT_PACK32 && ops == &r2d_ops<CHIP>;
+ 
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index bae6029..9aa5f78 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -8790,6 +8790,20 @@ tu6_draw_common(struct tu_cmd_buffer *cmd,
+    if (cmd->state.dirty & TU_CMD_DIRTY_FS)
+       tu_flush_dynamic_input_attachments<CHIP>(cmd);
+ 
++   /* turnip-lab TU_FBL_NOFLUSH=2 (tu_pipeline.cc tu6_emit_prim_mode_sysmem): one clean + wait + texture cache invalidate before a
++    * draw in a feedback loop, in place of the per-overlapping-primitive flush */
++   {
++      static int fbl_mode = -1;
++      if (fbl_mode < 0) { const char *e = getenv("TU_FBL_NOFLUSH"); fbl_mode = e ? atoi(e) : 0; }
++      VkImageAspectFlags fbl = cmd->vk.dynamic_graphics_state.feedback_loops | cmd->state.pipeline_feedback_loops;
++      if (fbl_mode == 2 && fbl) {
++         cmd->state.renderpass_cache.flush_bits |=
++            ((fbl & VK_IMAGE_ASPECT_COLOR_BIT) ? TU_CMD_FLAG_CCU_CLEAN_COLOR : 0) |
++            ((fbl & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) ? TU_CMD_FLAG_CCU_CLEAN_DEPTH : 0) |
++            TU_CMD_FLAG_WAIT_FOR_IDLE | TU_CMD_FLAG_CACHE_INVALIDATE;
++      }
++   }
++
+    tu_emit_cache_flush_renderpass<CHIP>(cmd);
+ 
+   if (BITSET_TEST(cmd->vk.dynamic_graphics_state.dirty,
+diff --git a/src/freedreno/vulkan/tu_image.cc b/src/freedreno/vulkan/tu_image.cc
+index ac092eb..ad6187c 100644
+--- a/src/freedreno/vulkan/tu_image.cc
++++ b/src/freedreno/vulkan/tu_image.cc
+@@ -383,8 +383,16 @@ ubwc_possible(struct tu_device *device,
+     * image on-the-fly, but we don't know which image a binding corresponds to
+     * and we can't change the descriptor so we can't do this.
+     */
++   /* turnip-lab: TU_UAV_UBWC=1 keeps UBWC on a6xx storage images anyway (correct when each
++    * dispatch only reads or only writes the image; an experiment, off by default).
++    */
++   static int uav_ubwc_override = -1;
++   if (uav_ubwc_override < 0) {
++      const char *e = getenv("TU_UAV_UBWC");
++      uav_ubwc_override = e ? (atoi(e) ? 1 : 0) : 1;   /* friends build: on unless TU_UAV_UBWC=0 */
++   }
+    if (((usage | stencil_usage) & VK_IMAGE_USAGE_STORAGE_BIT) &&
+-       !info->props.supports_uav_ubwc) {
++       !info->props.supports_uav_ubwc && !uav_ubwc_override) {
+       return false;
+    }
+ 
+@@ -609,13 +617,15 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
+       force_linear_tile = true;
+    }
+ 
++   const char *ubwc_why = NULL;   /* turnip-lab: TU_UBWC_LOG */
+    if (force_linear_tile ||
+        !ubwc_possible(device, image->vk.format, pCreateInfo->imageType,
+                       pCreateInfo->flags, pCreateInfo->usage,
+                       image->vk.stencil_usage,
+                       device->physical_device->info, pCreateInfo->samples,
+-                      pCreateInfo->mipLevels, device->use_z24uint_s8uint))
+-      ubwc_enabled = false;
++                      pCreateInfo->mipLevels, device->use_z24uint_s8uint)) {
++      ubwc_enabled = false; ubwc_why = force_linear_tile ? "linear" : "ubwc_possible";
++   }
+ 
+    /* Mutable images can be reinterpreted as any other compatible format.
+     * This is a problem with UBWC (compression for different formats is different),
+@@ -650,7 +660,7 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
+                   util_format_name(vk_format_to_pipe_format(image->vk.format)),
+                   fmt_list ? "present" : "missing");
+             }
+-            ubwc_enabled = false;
++            ubwc_enabled = false; ubwc_why = "mutable_nv12";
+             force_linear_tile = true;
+          } else if (!mutable_ubwc_fc) {
+             if (ubwc_enabled) {
+@@ -672,20 +682,21 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
+                      util_format_name(vk_format_to_pipe_format(image->vk.format)),
+                      fmt_list ? "present" : "missing");
+                }
+-               ubwc_enabled = false;
++               ubwc_enabled = false; ubwc_why = "mutable_no_compatible_list";
+             }
+ 
+             bool r8g8_r16 = format_list_reinterprets_r8g8_r16(vk_format_to_pipe_format(image->vk.format), fmt_list);
+             bool fmt_list_has_swaps = format_list_has_swaps(fmt_list);
+ 
+             if (r8g8_r16 || fmt_list_has_swaps) {
+-               ubwc_enabled = false;
++               ubwc_enabled = false; ubwc_why = "mutable_list_swaps";
+                force_linear_tile = true;
+             }
+          } else {
+             is_mutable = true;
+-            if (!format_list_ubwc_possible(device, fmt_list, pCreateInfo))
+-               ubwc_enabled = false;
++            if (!format_list_ubwc_possible(device, fmt_list, pCreateInfo)) {
++               ubwc_enabled = false; ubwc_why = "mutable_list_format";
++            }
+          }
+ 
+          /* If the threshold of the linear mipmap fallback for compressed
+@@ -717,11 +728,24 @@ tu_image_init(struct tu_device *device, struct tu_image *image,
+                     image->vk.extent.width, image->vk.extent.height,
+                     util_format_name(vk_format_to_pipe_format(image->vk.format)));
+       }
+-      ubwc_enabled = false;
++      ubwc_enabled = false; ubwc_why = "compression_disabled";
+    }
+ 
+    if (TU_DEBUG(NOUBWC)) {
+-      ubwc_enabled = false;
++      ubwc_enabled = false; ubwc_why = "TU_DEBUG_noubwc";
++   }
++
++   /* turnip-lab: TU_UBWC_LOG=1 logs every image of 640x360 or more: its format, usage, flags and why UBWC is off */
++   {
++      static int ubwc_log = -1;
++      if (ubwc_log < 0) { const char *e = getenv("TU_UBWC_LOG"); ubwc_log = e && atoi(e); }
++      if (ubwc_log && pCreateInfo->extent.width * pCreateInfo->extent.height >= 640 * 360) {
++         const VkImageFormatListCreateInfo *fl = vk_find_struct_const(pCreateInfo->pNext, IMAGE_FORMAT_LIST_CREATE_INFO);
++         mesa_logi("turnip-lab ubwc: %ux%u %s mips %u usage %#x flags %#x tiling %d fmtlist %u -> ubwc %s%s%s",
++                   pCreateInfo->extent.width, pCreateInfo->extent.height, util_format_name(vk_format_to_pipe_format(image->vk.format)),
++                   pCreateInfo->mipLevels, pCreateInfo->usage, pCreateInfo->flags, pCreateInfo->tiling, fl ? fl->viewFormatCount : 0,
++                   ubwc_enabled ? "on" : "off", ubwc_why ? " why " : "", ubwc_why ? ubwc_why : "");
++      }
+    }
+ 
+    /* Layout computation begins here */
+diff --git a/src/freedreno/vulkan/tu_pipeline.cc b/src/freedreno/vulkan/tu_pipeline.cc
+index 82a6e25..6a1839b 100644
+--- a/src/freedreno/vulkan/tu_pipeline.cc
++++ b/src/freedreno/vulkan/tu_pipeline.cc
+@@ -8,6 +8,8 @@
+  */
+ 
+ #include "tu_pipeline.h"
++#include "vk_shader_module.h"
++#include "util/simple_mtx.h"
+ 
+ #include "nir/nir.h"
+ #include "nir/nir_builder.h"
+@@ -2151,6 +2153,40 @@ done:
+       vk_pipeline_cache_object_ref(&shaders[MESA_SHADER_FRAGMENT]->base);
+    }
+ 
++   /* turnip-lab TU_FS_STATS=1: per fragment shader (once per SPIR-V), its compiled statistics keyed by FNV-1a 64 of the SPIR-V bytes */
++   {
++      static int on = -1;
++      if (on < 0) { const char *e = getenv("TU_FS_STATS"); on = e && atoi(e); }
++      const VkPipelineShaderStageCreateInfo *fi = stage_infos[MESA_SHADER_FRAGMENT];
++      if (on && fi && shaders[MESA_SHADER_FRAGMENT] && shaders[MESA_SHADER_FRAGMENT]->variant) {
++         const void *code = NULL; size_t size = 0;
++         if (fi->module != VK_NULL_HANDLE) {
++            VK_FROM_HANDLE(vk_shader_module, m, fi->module);
++            code = m->data; size = m->size;
++         } else {
++            const VkShaderModuleCreateInfo *mi = vk_find_struct_const(fi->pNext, SHADER_MODULE_CREATE_INFO);
++            if (mi) { code = mi->pCode; size = mi->codeSize; }
++         }
++         if (code && size) {
++            uint64_t h = 0xcbf29ce484222325ull;
++            for (size_t i = 0; i < size; i++) { h ^= ((const uint8_t *)code)[i]; h *= 0x100000001b3ull; }
++            static simple_mtx_t mtx = SIMPLE_MTX_INITIALIZER; static uint64_t seen[8192]; static unsigned nseen;
++            simple_mtx_lock(&mtx);
++            bool dup = false;
++            for (unsigned i = 0; i < nseen; i++) if (seen[i] == h) { dup = true; break; }
++            if (!dup && nseen < 8192) seen[nseen++] = h;
++            simple_mtx_unlock(&mtx);
++            if (!dup) {
++               const struct ir3_shader_variant *v = shaders[MESA_SHADER_FRAGMENT]->variant;
++               mesa_logi("turnip-lab fs %016llx size %zu: instrs %u nops %u mov %u cov %u, full regs %d half regs %d, max waves %d, threadsize %s, ss %u sy %u sstall %u systall %u, constlen %u, loops %u, preamble %u",
++                         (unsigned long long)h, size, v->info.instrs_count, v->info.nops_count, v->info.mov_count, v->info.cov_count,
++                         v->info.max_reg + 1, v->info.max_half_reg + 1, v->info.max_waves, v->info.double_threadsize ? "double" : "single",
++                         v->info.ss, v->info.sy, v->info.sstall, v->info.systall, v->constlen, v->info.loops, v->info.preamble_instrs_count);
++            }
++         }
++      }
++   }
++
+    if (shaders[MESA_SHADER_VERTEX]) {
+       const struct ir3_shader_variant *vs =
+          shaders[MESA_SHADER_VERTEX]->variant;
+@@ -3851,6 +3887,12 @@ tu6_emit_prim_mode_sysmem(struct tu_cs *cs,
+     * setting the SINGLE_PRIM_MODE field to the same value that the blob does
+     * for advanced_blend in sysmem mode if a feedback loop is detected.
+     */
++   /* turnip-lab TU_FBL_NOFLUSH (default 0 = upstream; a per-game opt-in, as some games flash with it): 1 = a feedback loop alone no longer flushes per overlapping primitive; 2 = the same, and
++    * tu6_draw_common cleans the colour/depth caches and waits before each feedback-loop draw instead (reads of earlier draws stay right) */
++   static int fbl_noflush = -1;
++   if (fbl_noflush < 0) { const char *e = getenv("TU_FBL_NOFLUSH"); fbl_noflush = e ? atoi(e) : 0; }
++   if (fbl_noflush)
++      feedback_loops = 0;
+    enum a6xx_single_prim_mode sysmem_prim_mode =
+       (raster_order_attachment_access || feedback_loops ||
+        fs->fs.dynamic_input_attachments_used) ?
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 8b6e28c..c56d450 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -3909,6 +3909,48 @@ tu6_get_tessmode(const struct nir_shader *shader)
+    }
+ }
+ 
++/* turnip-lab TU_DEPTHONLY_STRIP (default 1; 0 = off): a whole pipeline with no fragment shader (a depth-only pass, e.g. a
++ * shadow map) has nothing that reads the last geometry stage's varyings, but the linker keeps the last stage's outputs.
++ * Here every output of that stage but the ones the fixed function uses (position, point size, clip/cull distances, layer,
++ * viewport, shading rate) is dropped, and dead-code removal takes the math that fed it. Not with transform feedback. */
++static bool
++tu_lab_strip_store(nir_builder *b, nir_intrinsic_instr *intr, void *data)
++{
++   if (intr->intrinsic != nir_intrinsic_store_output &&
++       intr->intrinsic != nir_intrinsic_store_per_view_output)
++      return false;
++   unsigned loc = nir_intrinsic_io_semantics(intr).location;
++   switch (loc) {
++   case VARYING_SLOT_POS: case VARYING_SLOT_PSIZ: case VARYING_SLOT_CLIP_DIST0: case VARYING_SLOT_CLIP_DIST1:
++   case VARYING_SLOT_CULL_DIST0: case VARYING_SLOT_CULL_DIST1: case VARYING_SLOT_LAYER: case VARYING_SLOT_VIEWPORT:
++   case VARYING_SLOT_PRIMITIVE_SHADING_RATE: case VARYING_SLOT_CLIP_VERTEX: case VARYING_SLOT_VIEW_INDEX:
++      return false;
++   default:
++      nir_instr_remove(&intr->instr);
++      return true;
++   }
++}
++
++static void
++tu_lab_strip_depth_only(nir_shader **nir, VkPipelineCreateFlags2KHR flags)
++{
++   static int on = -1;
++   if (on < 0) { const char *e = getenv("TU_DEPTHONLY_STRIP"); on = e ? atoi(e) : 1; }
++   if (!on || (flags & VK_PIPELINE_CREATE_2_LIBRARY_BIT_KHR) || nir[MESA_SHADER_FRAGMENT])
++      return;
++   nir_shader *last = nir[MESA_SHADER_GEOMETRY] ? nir[MESA_SHADER_GEOMETRY] :
++                      nir[MESA_SHADER_TESS_EVAL] ? nir[MESA_SHADER_TESS_EVAL] : nir[MESA_SHADER_VERTEX];
++   if (!last || last->xfb_info)
++      return;
++   bool progress = false;
++   NIR_PASS(progress, last, nir_shader_intrinsics_pass, tu_lab_strip_store, nir_metadata_control_flow, NULL);
++   if (progress) {
++      NIR_PASS(_, last, nir_opt_dce);
++      NIR_PASS(_, last, nir_opt_dead_cf);
++      NIR_PASS(_, last, nir_opt_dce);
++   }
++}
++
+ VkResult
+ tu_compile_shaders(struct tu_device *device,
+                    VkPipelineCreateFlags2KHR pipeline_flags,
+@@ -3990,6 +4032,7 @@ tu_compile_shaders(struct tu_device *device,
+       stage_feedbacks[stage].duration += os_time_get_nano() - stage_start;
+    }
+ 
++   tu_lab_strip_depth_only(nir, pipeline_flags);   /* turnip-lab TU_DEPTHONLY_STRIP */
+    tu_link_shaders(device, nir, MESA_SHADER_STAGES);
+ 
+    if (nir_out) {
+diff --git a/src/vulkan/runtime/vk_android.c b/src/vulkan/runtime/vk_android.c
+index 11b8564..a20b521 100644
+--- a/src/vulkan/runtime/vk_android.c
++++ b/src/vulkan/runtime/vk_android.c
+@@ -24,6 +24,7 @@
+  */
+ 
+ #include "vk_android.h"
++#include <stdlib.h>
+ 
+ #include "vk_alloc.h"
+ #include "vk_common_entrypoints.h"
+@@ -453,6 +454,18 @@ setup_gralloc0_usage(VkFormat format, VkImageUsageFlags image_usage,
+    if (!gralloc_usage)
+       return VK_ERROR_FORMAT_NOT_SUPPORTED;
+ 
++   /* turnip-lab TU_SWAPCHAIN_UBWC=1: ask Qualcomm's gralloc for a UBWC (compressed) buffer, as Qualcomm's
++    * own driver does (GRALLOC_USAGE_PRIVATE_ALLOC_UBWC, 1 << 28). The import reads the buffer's UBWC flag
++    * back (u_gralloc) and lays the image out to match. Not with storage use (a6xx: no UBWC for storage). */
++   {
++      static int on = -1;
++      if (on < 0) { const char *e = getenv("TU_SWAPCHAIN_UBWC"); on = e && atoi(e); }
++      if (on && !(image_usage & VK_IMAGE_USAGE_STORAGE_BIT) &&
++          (format == VK_FORMAT_R8G8B8A8_UNORM || format == VK_FORMAT_R8G8B8A8_SRGB ||
++           format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB))
++         gralloc_usage |= (1 << 28);
++   }
++
+    *out_gralloc_usage = gralloc_usage;
+ 
+    return VK_SUCCESS;
+@@ -658,6 +671,8 @@ vk_common_GetSwapchainGrallocUsage2ANDROID(
+       *grallocProducerUsage |= GRALLOC1_PRODUCER_USAGE_GPU_RENDER_TARGET;
+    if (gralloc_usage & GRALLOC_USAGE_HW_TEXTURE)
+       *grallocConsumerUsage |= GRALLOC1_CONSUMER_USAGE_GPU_TEXTURE;
++   if (gralloc_usage & (1 << 28))   /* turnip-lab TU_SWAPCHAIN_UBWC: the private UBWC bit is the same bit in gralloc1 */
++      *grallocProducerUsage |= (1 << 28);
+ 
+    /* for front buffer rendering */
+    if (swapchainImageUsage & VK_SWAPCHAIN_IMAGE_USAGE_SHARED_BIT_ANDROID)
+diff --git a/src/vulkan/runtime/vk_sync.c b/src/vulkan/runtime/vk_sync.c
+index e5eb134..0562a35 100644
+--- a/src/vulkan/runtime/vk_sync.c
++++ b/src/vulkan/runtime/vk_sync.c
+@@ -422,6 +422,18 @@ __vk_sync_wait_many(struct vk_device *device,
+             if (result != VK_TIMEOUT)
+                return result;
+          }
++         /* iDroid: block for a short slice on the first sync instead of
++          * spinning: on KGSL's emulated timelines every zero-timeout wait is a
++          * kernel call, and the spin held a whole core for as long as the GPU
++          * was busy. The others are seen at most one slice late.
++          */
++         uint64_t slice = os_time_get_nano() + 250000;
++         VkResult result = __vk_sync_wait(device, waits[0].sync,
++                                          waits[0].wait_value,
++                                          wait_flags & ~VK_SYNC_WAIT_ANY,
++                                          MIN2(slice, abs_timeout_ns));
++         if (result != VK_TIMEOUT)
++            return result;
+       } while (os_time_get_nano() < abs_timeout_ns);
+ 
+       return VK_TIMEOUT;

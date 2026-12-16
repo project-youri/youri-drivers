@@ -1,0 +1,60 @@
+name: Build unified nightly
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  push:
+    branches: [main]
+    paths: ["drivers/**", "scripts/**", "manifest.json", "build-unified.sh"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to nightly release and manifest (true or false)
+        required: false
+        default: "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manifest-write
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate manifest and patches
+        run: |
+          python3 scripts/manifest.py validate
+          python3 scripts/patch_lint.py
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          bash scripts/ci_deps_llvm.sh
+          echo "/usr/lib/llvm-21/bin" >> "$GITHUB_PATH"
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r29
+      - uses: nttld/setup-ndk@v1
+        id: ndk28
+        with:
+          ndk-version: r28c
+      - name: Build (unified)
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          args=(--ndk-r28c "${{ steps.ndk28.outputs.ndk-path }}")
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.publish }}" = "true" ]; then
+            args+=(--publish)
+          fi
+          bash build-unified.sh "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unified-nightly
+          path: out/

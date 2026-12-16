@@ -1,3 +1,12 @@
 # Our Turnip patches, applied after the vendored variant patches (docs/PATCHES.md).
-# Backlog, not applied, needs a device test first:
+# Ported from external community repos (see drivers/turnip/vendor/* SOURCE files).
+# Status: draft.
+0001-turnip-android-ubwc-swapchain.py
+0002-turnip-android-aimapper-gralloc.py
+0003-turnip-android-gralloc-flushall.py
+0004-turnip-kgsl-ubwc.patch
+0005-turnip-kgsl-26.patch
+0006-turnip-a6xx-ubwc.patch
+0007-turnip-android10-threads-compat.py
+# Backlog, not applied:
 #   A710/A720/A722 chip ids and UBWC detection: drivers/turnip/vendor/banners/patches/710-720

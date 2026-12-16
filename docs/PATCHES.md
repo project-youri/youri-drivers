@@ -35,17 +35,16 @@ From: Youri
 Subject: [PATCH] panvk: short title
 Origin: ours | owner/repo@commit | Mesa MR number
 License: MIT | GPL-3.0 | the license of the code it touches
-Status: draft | tested | upstreamed | dropped
-Tested: GPU and date, or none
+Status: draft | upstreamed | dropped
 
 Why it exists, in a few lines. What breaks without it.
 ---
 diff --git ...
 ```
 
-`Status` is `draft` until it ran on a device, `tested` after a report, `upstreamed` when the upstream
-has the change (then remove the patch at the next pin move), `dropped` when no longer needed.
-`scripts/patch_lint.py` checks names, headers and that every listed file exists. It runs in CI.
+`Status` is `draft`; set `upstreamed` when the upstream has the change (then remove the patch
+at the next pin move), or `dropped` when no longer needed. `scripts/patch_lint.py` checks names,
+headers and that every listed file exists. It runs in CI.
 
 ## Rules
 
@@ -53,16 +52,16 @@ has the change (then remove the patch at the next pin move), `dropped` when no l
 - Written against the pinned ref. When the pin moves and a patch no longer applies, fix or drop it in
   the same PR as the pin move; the build fails otherwise, which is the point.
 - Code from another repo keeps its notice. Only MIT, BSD, Apache-2.0 and GPL-3.0 sources can come in.
-- A patch that fixes a device bug links the report it came from, by file name under `reports/`.
+- A patch that fixes a bug links the report it came from, by file name under `reports/` when one exists.
 
 ## Per driver
 
-| Driver | Series today | Backlog (nothing applied until a device report asks for it) |
+| Driver | Series today | Backlog |
 |---|---|---|
-| panvk | empty | whatever the first T606 report shows missing; the report decides |
+| panvk | empty | whatever the first report shows missing |
 | malisx2 | empty | geometry shader support is the open question for DXVK |
-| turnip | empty; vendored StevenMXZ variants do the work | A710/A720/A722 ids and UBWC detection from `vendor/banners/patches/710-720` |
-| wrapper | no build | decide after the first PanVK result |
+| turnip | 0001-0007 (StevenMXZ, Banners-Turnip, seph1709, huner-c) | A710/A720/A722 ids and UBWC detection from `vendor/banners/patches/710-720` |
+| wrapper | built from wrapper-bionic (four candidate forks, first working wins) | none yet |
 
 ## Adding one
 

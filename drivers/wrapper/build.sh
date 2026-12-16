@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Build the Vulkan wrapper layer for Android (Bionic) from a pinned upstream fork.
+# Default: amphora-build/wrapper-bionic @ b83b056 (wrapper_android.c: SPDX MIT;
+# bundled astcenc: Apache-2.0; see NOTICE). build-unified.sh passes WRAPPER_REPO /
+# WRAPPER_REF to try the other candidates listed in README.md.
+# Needs: Linux, Android NDK (ANDROID_NDK_HOME), meson >= 1.7, ninja, python3, unzip.
+# Output: out/youri-wrapper.zip and out/youri-wrapper.build.json (fixed names).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+WORK="${WORK:-$ROOT/build/wrapper}"
+OUT="${OUT:-$ROOT/out}"
+
+: "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME}"
+
+REPO="${WRAPPER_REPO:-amphora-build/wrapper-bionic}"
+REF="${WRAPPER_REF:-b83b056}"
+OWNER="${REPO%%/*}"
+
+rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"
+git clone --filter=blob:none --quiet "https://github.com/${REPO}.git" "$WORK/src"
+git -C "$WORK/src" checkout --quiet "$REF"
+FULL_REF="$(git -C "$WORK/src" rev-parse HEAD)"
+
+# Our patch series on top of the pinned upstream (see docs/PATCHES.md).
+bash "$ROOT/scripts/apply_patches.sh" "$WORK/src" "$HERE/patches"
+
+# wrapper-bionic ships the Bionic shims (libdrm/xcb headers, stubs, .pc files) as shims.zip.
+if [ -f "$WORK/src/shims.zip" ]; then
+  unzip -q "$WORK/src/shims.zip" -d "$WORK"
+fi
+
+CLANG_DIR="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/lib/clang"
+CLANG_VER="$(ls "$CLANG_DIR" 2>/dev/null | sort -V | tail -n1)"
+CLANG_VER="${CLANG_VER:-18}"
+
+CROSS="$WORK/android-aarch64.ini"
+cat > "$CROSS" <<EOF
+[constants]
+ndk_home = '$ANDROID_NDK_HOME'
+ndk_bin = ndk_home / 'toolchains/llvm/prebuilt/linux-x86_64/bin'
+ndk_sysroot = ndk_home / 'toolchains/llvm/prebuilt/linux-x86_64/sysroot'
+
+[binaries]
+c = [ndk_bin / 'aarch64-linux-android30-clang']
+cpp = [ndk_bin / 'aarch64-linux-android30-clang++', '-fno-exceptions', '-fno-unwind-tables',
+       '-fno-asynchronous-unwind-tables', '--start-no-unused-arguments', '-static-libstdc++',
+       '--end-no-unused-arguments', '-D__TERMUX__']
+ar = ndk_bin / 'llvm-ar'
+strip = ndk_bin / 'llvm-strip'
+pkg-config = '/usr/bin/pkg-config'
+
+[host_machine]
+system = 'android'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+
+[properties]
+sys_root = ndk_sysroot
+needs_exe_wrapper = true
+pkg_config_libdir = '$WORK/shims'
+
+[built-in options]
+c_args = ['-fno-emulated-tls', '-I' + '$WORK' + '/shims/include',
+          '-DHAVE_STRUCT_TIMESPEC', '-DHAVE_DLFCN_H', '-UHAVE_SECURE_GETENV', '-UHAVE_QSORT_S',
+          '-include', 'fcntl.h', '-include', 'time.h']
+cpp_args = ['-fno-emulated-tls', '-I' + '$WORK' + '/shims/include',
+            '-DHAVE_STRUCT_TIMESPEC', '-DHAVE_DLFCN_H', '-UHAVE_SECURE_GETENV', '-UHAVE_QSORT_S',
+            '-include', 'fcntl.h', '-include', 'time.h', '-include', 'dlfcn.h']
+c_link_args = ['-Wl,--allow-shlib-undefined',
+               '-L' + '$WORK' + '/shims',
+               '-L' + ndk_home + '/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/$CLANG_VER/lib/linux/aarch64']
+cpp_link_args = ['-Wl,--allow-shlib-undefined',
+                 '-L' + '$WORK' + '/shims',
+                 '-L' + ndk_home + '/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/$CLANG_VER/lib/linux/aarch64']
+EOF
+
+# Options from the upstream Dockerfile/build script (wrapper-bionic).
+meson setup "$WORK/build" --cross-file "$CROSS" \
+  -Dbuildtype=release -Dcpp_rtti=false -Dgbm=disabled -Dopengl=false \
+  -Dllvm=disabled -Dshared-llvm=disabled -Dplatforms=x11 \
+  -Dgallium-drivers= -Dxmlconfig=disabled -Dvulkan-drivers=wrapper
+
+ninja -C "$WORK/build" src/vulkan/wrapper/libvulkan_wrapper.so
+
+LIB="$WORK/build/src/vulkan/wrapper/libvulkan_wrapper.so"
+[ -f "$LIB" ] || { echo "wrapper: $REPO@$REF produced no libvulkan_wrapper.so" >&2; exit 1; }
+
+mkdir -p "$WORK/pkg"
+"$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
+  -o "$WORK/pkg/libvulkan_wrapper.so" "$LIB"
+
+cat > "$WORK/pkg/meta.json" <<EOF
+{
+  "schemaVersion": 1,
+  "name": "Youri Vulkan wrapper layer",
+  "description": "Vulkan wrapper layer between DXVK/Wine and the real driver, built from $REPO@$FULL_REF",
+  "author": "Youri build, based on $OWNER",
+  "packageVersion": "${FULL_REF:0:7}",
+  "vendor": "$OWNER",
+  "driverVersion": "${FULL_REF:0:7}",
+  "minApi": 30,
+  "libraryName": "libvulkan_wrapper.so"
+}
+EOF
+
+cp "$WORK/src/NOTICE" "$WORK/pkg/NOTICE.txt" 2>/dev/null || true
+cp "$WORK/src/LICENSE" "$WORK/pkg/LICENSE.txt" 2>/dev/null || true
+
+( cd "$WORK/pkg" && zip -qr "$WORK/wrapper-raw.zip" . )
+
+python3 "$ROOT/scripts/finish_build.py" finish --driver wrapper --zip "$WORK/wrapper-raw.zip" \
+  --upstream "${REPO}@${FULL_REF}" --upstream-version "${FULL_REF:0:7}" \
+  --patch-dir "$HERE/patches" --out "$OUT"

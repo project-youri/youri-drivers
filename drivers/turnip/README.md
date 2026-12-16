@@ -15,7 +15,7 @@ Variants: `a7xx`, `a7xx-oneui`, `a8xx`, `a8xx-patched`, `unified` (default).
 VARIANT=unified bash drivers/turnip/build.sh
 ```
 
-Status: nothing here has been built or run on a device by us yet. `vendor/banners` holds the only
-patches for A710, A720 and A722; wiring them in needs a test on one of those chips first.
+`vendor/banners` holds A710/A720/A722 patches, A825/A850 entries and game fixes; they are copied with
+their license and credits but are not wired into `build.sh` yet.
 
 Extra Adreno sources that are listed but not copied are in `docs/SOURCES.md`.

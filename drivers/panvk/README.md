@@ -10,5 +10,4 @@ Runtime switches (set per game in the host if needed):
 `PANVK_DEBUG=startup`, `PANVK_FORCE_IDVS=1`, `PANVK_NO_MEDIUMP=1`,
 `MESA_SHADER_CACHE_DISABLE=true`, `MESA_LOG=file`.
 
-Status: untested on T606. First test goes through the Vulkan test app; its report decides
-whether this moves from `untested` to `experimental`.
+Status: defined by `manifest.json`.

@@ -1,6 +1,6 @@
 name: Promote to stable
 
-# Manual only. Needs an on-device test report committed under reports/.
+# Manual only. Needs a report file committed under reports/.
 # Copies the driver's current nightly assets, byte for byte and with the same fixed names,
 # into a new release tagged stable-<driver>-YYYYMMDD, then records it in the manifest.
 on:
@@ -10,7 +10,7 @@ on:
         description: Driver id
         required: true
       report:
-        description: Path of the test report in this repo
+        description: Path of the report in this repo
         required: true
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
           (cd stable && sha256sum -c "SHA256SUMS-${drv}")
           python3 scripts/manifest.py promote --driver "$drv" --report "${{ inputs.report }}" --tag "$tag"
           gh release create "$tag" stable/* --title "${drv} stable ${tag}" \
-            --notes "Promoted from nightly after an on-device report. Asset names are fixed."
+            --notes "Promoted from nightly. Asset names are fixed."
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git add manifest.json

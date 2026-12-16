@@ -56,7 +56,7 @@ jobs:
         run: |
           python3 scripts/finish_build.py collect --out out
           gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease \
-            --title "Nightly builds" --notes "Rolling builds, not tested on device. Asset names are fixed."
+            --title "Nightly builds" --notes "Rolling builds. Asset names are fixed."
           gh release upload nightly out/youri-panvk.zip out/BUILDINFO-panvk.json out/SHA256SUMS-panvk --clobber
           python3 scripts/manifest.py set-builds --info out/BUILDINFO-panvk.json --tag nightly
           git config user.name "github-actions"

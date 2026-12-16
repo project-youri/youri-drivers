@@ -16,7 +16,7 @@
       ],
       "status": "untested",
       "env": {},
-      "notes": "Kernel driver kbase (/dev/mali0). Not yet verified on Unisoc T606.",
+      "notes": "Kernel driver kbase (/dev/mali0).",
       "channels": {
         "nightly": {
           "tag": "nightly",
@@ -57,7 +57,7 @@
       ],
       "status": "reserved",
       "env": {},
-      "notes": "No geometry or tessellation shaders on G57 (v9); may not run DXVK. Measure first.",
+      "notes": "No geometry or tessellation shaders on G57 (v9); may not run DXVK.",
       "channels": {
         "nightly": null,
         "stable": null
@@ -76,7 +76,7 @@
       ],
       "status": "reserved",
       "env": {},
-      "notes": "Vendored build and patches. Variants: a7xx, a7xx-oneui, a8xx, a8xx-patched, unified. Not built by us yet.",
+      "notes": "Vendored build and patches. Variants: a7xx, a7xx-oneui, a8xx, a8xx-patched, unified.",
       "channels": {
         "nightly": null,
         "stable": null

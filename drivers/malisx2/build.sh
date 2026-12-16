@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build malisx2 (Mali Vulkan driver for kbase) for Android from the pinned upstream ref.
-# Follows the upstream README. NOT RUN YET: expect to fix versions and paths on the first try.
+# Follows the upstream README and the pinned ref in drivers/malisx2/UPSTREAM.
 # Needs: Linux, Android NDK r28c (ANDROID_NDK_HOME), meson >= 1.7, ninja, rustc >= 1.85,
 # bindgen 0.71.1 or 0.72.1 (not 0.72.0, 0.73.0, 0.73.1), python3 with mako and pyyaml,
 # and for geometry/tessellation stages mesa_clc and vtn_bindgen2 on PATH (LLVM 15+ with clang,

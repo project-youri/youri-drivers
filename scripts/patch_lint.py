@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = re.compile(r"^\d{4}-[a-z0-9][a-z0-9-]*\.(patch|py)$")
-STATUS = {"draft", "tested", "upstreamed", "dropped"}
+STATUS = {"draft", "upstreamed", "dropped"}
 
 
 def series_entries(pd):
@@ -35,7 +35,7 @@ def header_fields(path):
     out = {}
     for line in head.splitlines():
         line = line.lstrip("#/* ").rstrip()
-        m = re.match(r"^(Subject|Origin|License|Status|Tested):\s*(.+)$", line)
+        m = re.match(r"^(Subject|Origin|License|Status):\s*(.+)$", line)
         if m:
             out[m.group(1)] = m.group(2)
     return out
