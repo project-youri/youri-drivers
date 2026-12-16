@@ -20,7 +20,7 @@ manifest check rejects any other name. A new Turnip variant means a new name, ad
 
 | Channel | Tag | How |
 |---|---|---|
-| nightly | `nightly` (one rolling prerelease) | each green build on `main` replaces the assets of its driver |
+| nightly | `nightly` (one rolling prerelease) | each changed build replaces the assets of its driver; unchanged weekly runs are skipped |
 | stable | `stable-<driver>-YYYYMMDD` | `promote` copies the nightly assets unchanged |
 
 A stable release is never rebuilt; it is a copy of a nightly, so the hash stays the same.

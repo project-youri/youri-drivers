@@ -3,7 +3,11 @@
 # in one pass and produces fixed-named assets plus a BUILD-REPORT.md describing the run.
 #
 # Usage:
-#   bash build-unified.sh [--ndk-r29 PATH] [--ndk-r28c PATH] [--publish]
+#   bash build-unified.sh [--ndk-r29 PATH] [--ndk-r28c PATH] [--publish] [--force]
+#
+# With --publish, the run is skipped when the driver inputs (drivers/, scripts/, this
+# script) hash the same as the BUILD-FINGERPRINT of the last nightly release; --force
+# builds anyway. Nothing changed since the last nightly means nothing is republished.
 #
 # Needs: ANDROID_NDK_HOME (or --ndk-r29), gh (for --publish), and the per-driver build
 # deps (see drivers/*/build.sh).
@@ -15,6 +19,7 @@ OUT="${OUT:-$ROOT/out}"
 REPORT="$OUT/BUILD-REPORT.md"
 TMP="$REPORT.tmp"
 PUBLISH=""
+FORCE=""
 NDK_R29=""
 NDK_R28C=""
 
@@ -23,6 +28,7 @@ while [ $# -gt 0 ]; do
     --ndk-r29) NDK_R29="${2:?missing path}"; shift 2 ;;
     --ndk-r28c) NDK_R28C="${2:?missing path}"; shift 2 ;;
     --publish) PUBLISH=1; shift ;;
+    --force) FORCE=1; shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -31,6 +37,22 @@ done
 [ -n "$NDK_R29" ] || NDK_R29="$ANDROID_NDK_HOME"
 
 mkdir -p "$OUT"
+
+compute_fingerprint() {
+  ( cd "$ROOT" && find drivers scripts build-unified.sh -type f \
+      -not -path '*/turnip_workdir/*' -not -path '*/build/*' -not -name '*.pyc' \
+      | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1 )
+}
+
+NEW_FP="$(compute_fingerprint)"
+if [ -n "$PUBLISH" ] && [ -z "$FORCE" ]; then
+  OLD_FP="$(gh release download nightly -p BUILD-FINGERPRINT -O - 2>/dev/null || true)"
+  if [ -n "$OLD_FP" ] && [ "$OLD_FP" = "$NEW_FP" ]; then
+    echo "==> Nothing changed since the last nightly (fingerprint $NEW_FP); nothing to update."
+    exit 0
+  fi
+fi
+
 rm -f "$REPORT" "$TMP"
 
 {
@@ -173,6 +195,8 @@ fi
   echo "- Stable channel is untouched; promotion copies nightly assets unchanged (docs/HOST-INTEGRATION.md)."
 } >> "$REPORT"
 
+echo "$NEW_FP" > "$OUT/BUILD-FINGERPRINT"
+
 echo ""
 echo "==> Unified build done. Report: $REPORT"
 echo "==> Assets in: $OUT"
@@ -181,7 +205,7 @@ if [ -n "$PUBLISH" ]; then
   echo "==> Publishing to nightly..."
   gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease \
     --title "Nightly builds" --notes "Rolling unified builds. Asset names are fixed."
-  gh release upload nightly "$OUT"/youri-*.zip "$OUT"/BUILDINFO-*.json "$OUT"/SHA256SUMS-* --clobber
+  gh release upload nightly "$OUT"/youri-*.zip "$OUT"/BUILDINFO-*.json "$OUT"/SHA256SUMS-* "$OUT/BUILD-FINGERPRINT" --clobber
   for info in "$OUT"/BUILDINFO-*.json; do
     [ -f "$info" ] || continue
     python3 "$ROOT/scripts/manifest.py" set-builds --info "$info" --tag nightly

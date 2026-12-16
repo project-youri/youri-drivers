@@ -2,7 +2,7 @@ name: Build unified nightly
 
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "0 6 * * 1"   # weekly, Mondays
   push:
     branches: [main]
     paths: ["drivers/**", "scripts/**", "manifest.json", "build-unified.sh"]
@@ -12,6 +12,10 @@ on:
         description: Publish to nightly release and manifest (true or false)
         required: false
         default: "true"
+      force:
+        description: Build even if nothing changed since the last nightly (true or false)
+        required: false
+        default: "false"
 
 permissions:
   contents: write
@@ -52,6 +56,9 @@ jobs:
           args=(--ndk-r28c "${{ steps.ndk28.outputs.ndk-path }}")
           if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ inputs.publish }}" = "true" ]; then
             args+=(--publish)
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            args+=(--force)
           fi
           bash build-unified.sh "${args[@]}"
       - uses: actions/upload-artifact@v4

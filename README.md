@@ -48,7 +48,7 @@ All are `Status: draft` per `docs/PATCHES.md`.
 
 ## Channels
 
-- `nightly`: every green build on `main`.
+- `nightly`: weekly (Mondays) and every change on `main`; skipped when the driver inputs match the last nightly (fingerprint).
 - `stable`: copied from nightly by the promote flow.
 
 ## Flow
