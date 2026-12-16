@@ -20,7 +20,8 @@ The host uses `stable` by default and offers `nightly` as an opt-in switch.
 
 ## Installing
 
-- Download `asset` from release `tag`, verify `sha256`.
+- Pick the build for the GPU from `channels.<channel>.builds` (variant name, `default` for single-variant drivers).
+- Download its `asset` from release `tag` (names are fixed, see `docs/RELEASES.md`), verify `sha256`.
 - Unpack to the app's private driver folder. The zip holds `meta.json` and the `library`.
 - Load it through the adrenotools-style custom driver loader (hook the Vulkan loader namespace to the unpacked
   folder, then dlopen `library`).

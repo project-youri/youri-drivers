@@ -12,9 +12,17 @@ on:
         description: Turnip variant (a7xx, a7xx-oneui, a8xx, a8xx-patched, unified)
         required: false
         default: unified
+      publish:
+        description: Publish to the nightly release and the manifest (true or false)
+        required: false
+        default: "false"
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: manifest-write
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -41,3 +49,19 @@ jobs:
         with:
           name: ${{ inputs.driver }}
           path: out/
+      - name: Publish nightly
+        if: inputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/finish_build.py collect --out out
+          gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease \
+            --title "Nightly builds" --notes "Rolling builds, not tested on device. Asset names are fixed."
+          gh release upload nightly out/youri-*.zip out/BUILDINFO-${{ inputs.driver }}.json out/SHA256SUMS-${{ inputs.driver }} --clobber
+          python3 scripts/manifest.py set-builds --info out/BUILDINFO-${{ inputs.driver }}.json --tag nightly
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "${{ inputs.driver }}: nightly build" || exit 0
+          git pull --rebase origin main
+          git push

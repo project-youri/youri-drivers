@@ -1,6 +1,8 @@
 name: Promote to stable
 
 # Manual only. Needs an on-device test report committed under reports/.
+# Copies the driver's current nightly assets, byte for byte and with the same fixed names,
+# into a new release tagged stable-<driver>-YYYYMMDD, then records it in the manifest.
 on:
   workflow_dispatch:
     inputs:
@@ -14,16 +16,30 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: manifest-write
+  cancel-in-progress: false
+
 jobs:
   promote:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Promote
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/manifest.py promote \
-            --driver "${{ inputs.driver }}" --report "${{ inputs.report }}"
+          drv="${{ inputs.driver }}"
+          tag="stable-${drv}-$(date -u +%Y%m%d)"
+          mkdir -p stable
+          gh release download nightly -D stable -p "youri-${drv}*.zip" -p "BUILDINFO-${drv}.json" -p "SHA256SUMS-${drv}"
+          (cd stable && sha256sum -c "SHA256SUMS-${drv}")
+          python3 scripts/manifest.py promote --driver "$drv" --report "${{ inputs.report }}" --tag "$tag"
+          gh release create "$tag" stable/* --title "${drv} stable ${tag}" \
+            --notes "Promoted from nightly after an on-device report. Asset names are fixed."
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git commit -am "${{ inputs.driver }}: promote nightly to stable"
+          git add manifest.json
+          git commit -m "${drv}: promote nightly to stable"
+          git pull --rebase origin main
           git push

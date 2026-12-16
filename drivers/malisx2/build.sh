@@ -5,7 +5,7 @@
 # bindgen 0.71.1 or 0.72.1 (not 0.72.0, 0.73.0, 0.73.1), python3 with mako and pyyaml,
 # and for geometry/tessellation stages mesa_clc and vtn_bindgen2 on PATH (LLVM 15+ with clang,
 # SPIRV-LLVM-Translator, SPIRV-Tools 2024.1+). Network is needed (Mesa checkout, Rust crates).
-# Output: out/<asset>.zip and out/BUILD_INFO.
+# Output: out/youri-malisx2.zip and out/youri-malisx2.build.json.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,11 +22,8 @@ git clone --filter=blob:none --quiet "https://github.com/${repo}" "$WORK/src"
 git -C "$WORK/src" checkout --quiet "$ref"
 FULL_REF="$(git -C "$WORK/src" rev-parse HEAD)"
 
-shopt -s nullglob
-for p in "$HERE"/patches/*.patch; do
-  echo "apply $(basename "$p")"
-  git -C "$WORK/src" apply --index "$p"
-done
+# Our patch series on top of the pinned upstream (see docs/PATCHES.md).
+bash "$ROOT/scripts/apply_patches.sh" "$WORK/src" "$HERE/patches"
 
 cd "$WORK/src"
 # Mesa sources at the commit meson.build pins (mesa_commit), taken from the author's Mesa fork.
@@ -45,7 +42,6 @@ PKG="$WORK/pkg"; mkdir -p "$PKG"
 "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
   -o "$PKG/libvulkan_malisx2.so" build-android/src/libvulkan_malisx2.so
 
-STAMP="$(date -u +%Y%m%d)"
 cat > "$PKG/meta.json" <<EOF
 {
   "schemaVersion": 1,
@@ -61,13 +57,7 @@ cat > "$PKG/meta.json" <<EOF
 EOF
 cp LICENSE "$PKG/NOTICE.txt"
 
-ASSET="youri-malisx2-${FULL_REF:0:7}-${STAMP}.zip"
-( cd "$PKG" && zip -qr "$OUT/$ASSET" . )
-SHA="$(sha256sum "$OUT/$ASSET" | cut -d' ' -f1)"
-cat > "$OUT/BUILD_INFO" <<EOF
-driver=malisx2
-version=${FULL_REF:0:7}-${STAMP}
-asset=${ASSET}
-sha256=${SHA}
-EOF
-cat "$OUT/BUILD_INFO"
+( cd "$PKG" && zip -qr "$WORK/malisx2-raw.zip" . )
+python3 "$ROOT/scripts/finish_build.py" finish --driver malisx2 --zip "$WORK/malisx2-raw.zip" \
+  --upstream "${repo}@${FULL_REF}" --upstream-version "${FULL_REF:0:7}" \
+  --patch-dir "$HERE/patches" --out "$OUT"

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Modified by Youri: after the variant patches, YOURI_APPLY (when set) applies our own patch series
+# from YOURI_PATCH_DIR. Nothing else changed.
 set -euo pipefail
 
 green='\033[0;32m'
@@ -274,6 +276,9 @@ main() {
     log "Mesa: $(git rev-parse HEAD)"
     log "Variante: $VARIANT"
     apply_variant_patches
+    if [ -n "${YOURI_APPLY:-}" ]; then
+        bash "$YOURI_APPLY" "$PWD" "${YOURI_PATCH_DIR:?}" "$VARIANT"
+    fi
     apply_android_ndk_fixes
     build_android
     package_driver

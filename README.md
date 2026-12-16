@@ -5,8 +5,9 @@ External GPU drivers for Project Youri, built for Android (Bionic) with the NDK.
 | Driver | GPU | State |
 |---|---|---|
 | `panvk` | Mali (G57 first) | builds from a pinned upstream, untested on device |
-| `turnip` | Adreno | reserved |
-| `wrapper` | any | reserved |
+| `malisx2` | Mali | build script written, not run |
+| `turnip` | Adreno | vendored build and patches, not run |
+| `wrapper` | any | candidates listed, no build |
 
 ## Layout
 
@@ -14,7 +15,7 @@ External GPU drivers for Project Youri, built for Android (Bionic) with the NDK.
 manifest.json          what the host reads
 drivers/<id>/          UPSTREAM pin, patches/, build.sh
 scripts/               manifest tool, pin sync
-docs/                  host integration
+docs/                  host integration, patches, releases
 .github/workflows/     sync, build, promote
 ```
 
@@ -31,5 +32,7 @@ docs/                  host integration
 
 Local build: set `ANDROID_NDK_HOME` and run `bash drivers/panvk/build.sh`.
 Manifest check: `python3 scripts/manifest.py validate`.
+
+Patch rules: `docs/PATCHES.md`. Release names: `docs/RELEASES.md`.
 
 License: GPL-3.0. See `NOTICE.md` for upstream licenses.

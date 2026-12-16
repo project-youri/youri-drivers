@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Manifest tool: validate, record a build, promote nightly to stable.
+"""Manifest tool: validate, record builds, promote nightly to stable.
 
 Usage:
   manifest.py validate
-  manifest.py set-build --driver ID --version V --tag T --asset FILE --sha256 H [--channel nightly]
-  manifest.py promote --driver ID --report FILE
+  manifest.py set-builds --info out/BUILDINFO-<driver>.json --tag nightly
+  manifest.py promote --driver ID --report FILE [--tag stable-YYYYMMDD]
+
+A channel entry is null or {"tag": T, "builds": {VARIANT: {"version", "asset", "sha256"}}}.
+Single-variant drivers use the variant name "default". Asset names are fixed (see docs/RELEASES.md).
 """
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -17,6 +21,7 @@ STATUSES = {"reserved", "untested", "experimental", "stable"}
 KINDS = {"vulkan-icd", "vulkan-layer"}
 CHANNELS = ("nightly", "stable")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+ASSET = re.compile(r"^youri-[a-z0-9]+(-[a-z0-9]+)*\.zip$")
 
 
 def load():
@@ -52,11 +57,17 @@ def errors(data):
             b = ch[c]
             if b is None:
                 continue
-            for k in ("version", "tag", "asset", "sha256"):
-                if k not in b:
-                    errs.append(f"{i}/{c}: missing {k}")
-            if "sha256" in b and not HEX64.match(b["sha256"]):
-                errs.append(f"{i}/{c}: bad sha256")
+            if "tag" not in b or not b.get("builds"):
+                errs.append(f"{i}/{c}: needs tag and builds")
+                continue
+            for v, e in b["builds"].items():
+                for k in ("version", "asset", "sha256"):
+                    if k not in e:
+                        errs.append(f"{i}/{c}/{v}: missing {k}")
+                if "sha256" in e and not HEX64.match(e["sha256"]):
+                    errs.append(f"{i}/{c}/{v}: bad sha256")
+                if "asset" in e and not ASSET.match(e["asset"]):
+                    errs.append(f"{i}/{c}/{v}: asset name must be fixed, like youri-{i}.zip")
         if d.get("status") == "stable" and not ch.get("stable"):
             errs.append(f"{i}: status stable but no stable build")
     return errs
@@ -73,16 +84,13 @@ def main():
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("validate")
-    s = sub.add_parser("set-build")
-    s.add_argument("--driver", required=True)
-    s.add_argument("--version", required=True)
+    s = sub.add_parser("set-builds")
+    s.add_argument("--info", required=True)
     s.add_argument("--tag", required=True)
-    s.add_argument("--asset", required=True)
-    s.add_argument("--sha256", required=True)
-    s.add_argument("--channel", default="nightly", choices=["nightly"])
     r = sub.add_parser("promote")
     r.add_argument("--driver", required=True)
     r.add_argument("--report", required=True, help="on-device test report; must exist")
+    r.add_argument("--tag", default=None, help="default: stable-<driver>-YYYYMMDD")
     a = p.parse_args()
 
     data = load()
@@ -93,26 +101,35 @@ def main():
         print("manifest ok" if not errs else f"{len(errs)} error(s)")
         sys.exit(1 if errs else 0)
 
-    d = find(data, a.driver)
-    if a.cmd == "set-build":
-        d["channels"]["nightly"] = {
-            "version": a.version, "tag": a.tag, "asset": a.asset, "sha256": a.sha256,
-        }
-        if d["status"] == "reserved":
-            d["status"] = "untested"
+    if a.cmd == "set-builds":
+        info = json.loads(Path(a.info).read_text(encoding="utf-8"))
+        grouped = {}
+        for b in info["builds"]:
+            grouped.setdefault(b["driver"], {})[b["variant"]] = {
+                "version": b["version"], "asset": b["asset"], "sha256": b["sha256"]}
+        for drv, builds in grouped.items():
+            d = find(data, drv)
+            old = d["channels"].get("nightly")
+            if old and old.get("tag") == a.tag:
+                builds = {**old["builds"], **builds}   # a new build of one variant keeps the others
+            d["channels"]["nightly"] = {"tag": a.tag, "builds": builds}
+            if d["status"] == "reserved":
+                d["status"] = "untested"
     else:
         if not Path(a.report).is_file():
             sys.exit("promotion needs an on-device test report file")
+        d = find(data, a.driver)
         nightly = d["channels"]["nightly"]
         if not nightly:
             sys.exit("nothing in nightly to promote")
-        d["channels"]["stable"] = dict(nightly)
+        tag = a.tag or "stable-%s-%s" % (a.driver, datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d"))
+        d["channels"]["stable"] = {"tag": tag, "builds": json.loads(json.dumps(nightly["builds"]))}
         d["status"] = "stable"
     errs = errors(data)
     if errs:
         sys.exit("\n".join(errs))
     save(data)
-    print("updated", a.driver)
+    print("updated")
 
 
 if __name__ == "__main__":
