@@ -70,6 +70,13 @@ def errors(data):
                     errs.append(f"{i}/{c}/{v}: asset name must be fixed, like youri-{i}.zip")
         if d.get("status") == "stable" and not ch.get("stable"):
             errs.append(f"{i}: status stable but no stable build")
+        req = d.get("requires")
+        if req is not None and (not isinstance(req, list) or any(not isinstance(x, str) for x in req)):
+            errs.append(f"{i}: requires must be a list of driver ids")
+    for d in data.get("drivers", []):
+        for x in d.get("requires", []):
+            if x not in seen:
+                errs.append(f"{d.get('id', '?')}: requires unknown driver {x}")
     return errs
 
 

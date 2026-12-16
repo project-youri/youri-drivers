@@ -17,6 +17,9 @@
       "status": "untested",
       "env": {},
       "notes": "Kernel driver kbase (/dev/mali0).",
+      "requires": [
+        "wrapper"
+      ],
       "channels": {
         "nightly": {
           "tag": "nightly",
