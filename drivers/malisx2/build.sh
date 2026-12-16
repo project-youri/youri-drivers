@@ -27,7 +27,7 @@ bash "$ROOT/scripts/apply_patches.sh" "$WORK/src" "$HERE/patches"
 
 cd "$WORK/src"
 # Mesa sources at the commit meson.build pins (mesa_commit), taken from the author's Mesa fork.
-MESA_COMMIT="$(grep -E "mesa_commit" meson.build | head -n1 | sed -E "s/.*'([0-9a-f]{7,40})'.*/\1/")"
+MESA_COMMIT="$(grep -E "^mesa_commit[[:space:]]*=" meson.build | head -n1 | sed -E "s/.*'([0-9a-f]{7,40})'.*/\1/")"
 [ -n "$MESA_COMMIT" ] || { echo "mesa_commit not found in meson.build" >&2; exit 1; }
 git init -q mesa
 git -C mesa fetch -q --depth 1 "https://github.com/bmdhacks/armsx2-turnip.git" "$MESA_COMMIT"

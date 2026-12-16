@@ -78,7 +78,7 @@ cpp_link_args = ['-Wl,--allow-shlib-undefined',
 EOF
 
 # Options from the upstream Dockerfile/build script (wrapper-bionic).
-meson setup "$WORK/build" --cross-file "$CROSS" \
+meson setup "$WORK/build" "$WORK/src" --cross-file "$CROSS" \
   -Dbuildtype=release -Dcpp_rtti=false -Dgbm=disabled -Dopengl=false \
   -Dllvm=disabled -Dshared-llvm=disabled -Dplatforms=x11 \
   -Dgallium-drivers= -Dxmlconfig=disabled -Dvulkan-drivers=wrapper
