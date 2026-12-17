@@ -106,6 +106,14 @@ mkdir -p "$WORK/pkg"
 find "$WORK/build/subprojects/adrenotools" -name '*.so' -exec cp {} "$WORK/pkg/" \;
 # It also needs libdrm.so, which Android does not have: the bionic build from the shims (it only needs libc).
 cp "$WORK/shims/libdrm.so" "$WORK/pkg/libdrm.so"
+# libcutils.so and libhardware.so are not reachable from an app's linker namespace: small replacements for the
+# app process only, in their own folder so Wine's child processes keep the system ones.
+CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+mkdir -p "$WORK/pkg/appns"
+for l in cutils hardware; do
+  "$CC" -shared -fPIC -O2 -Wl,-soname,lib$l.so -o "$WORK/pkg/appns/lib$l.so" "$HERE/appns/lib$l.c"
+done
+
 "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
   -o "$WORK/pkg/libvulkan_wrapper.so" "$LIB"
 
