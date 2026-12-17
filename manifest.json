@@ -27,7 +27,7 @@
             "default": {
               "version": "58f2c55+p0",
               "asset": "youri-panvk.zip",
-              "sha256": "7b41176765e50afe0cd4142203efa809569feaedd174d1df4157e2cdf0abb4f3"
+              "sha256": "00ae79ba1e808b6d47acb81dce6ba813c19db89ad6a7c3bdb9e165f2625afebe"
             }
           }
         },
@@ -68,7 +68,7 @@
             "default": {
               "version": "11f03ca+p0",
               "asset": "youri-malisx2.zip",
-              "sha256": "db9f93c641a94f52858f5c0a8fc113cd58eeaf7526482a018920166fe16ae0b4"
+              "sha256": "f46b8e59a7f6e418193b6b82f484ca3d72e7dfd7c2ac1959120a10318beed353"
             }
           }
         },
@@ -96,27 +96,27 @@
             "a7xx-oneui": {
               "version": "dbfb907+p0",
               "asset": "youri-turnip-a7xx-oneui.zip",
-              "sha256": "f6f329da724364ed69298f7e483c353d11422f612ce5f0ba171c670ca1f68a83"
+              "sha256": "a1ac1ef5b24c42e415ce4b03aa73eb4aac31d2f629c60d90df60add1553f3bde"
             },
             "a7xx": {
               "version": "dbfb907+p0",
               "asset": "youri-turnip-a7xx.zip",
-              "sha256": "2ec067cb7214ceebf3049ed04070aaa72abd0e92c2d1964cda64edac7142852e"
+              "sha256": "d39776424b8b2728882bbf4bdd496b2689adbfe1a265f672a92c0ff310ea3618"
             },
             "a8xx-patched": {
               "version": "dbfb907+p0",
               "asset": "youri-turnip-a8xx-patched.zip",
-              "sha256": "1605a6a090893259d442f3691059dc041b12eb8ca9247e1397188618fee9b831"
+              "sha256": "f013e3fd2b7de3384e390b88edcdbed694dc1c4de24355381afc9ac7d77f9da4"
             },
             "a8xx": {
               "version": "dbfb907+p0",
               "asset": "youri-turnip-a8xx.zip",
-              "sha256": "f2ae4da1339fe6e57b948e39480e3955ac2cf7a4aeaa05dc1def1c77f4146d5a"
+              "sha256": "900d31c461c6978ba2ae5fc2a88d63028fe717ac518671deda2933ce346a053e"
             },
             "unified": {
               "version": "dbfb907+p0",
               "asset": "youri-turnip-unified.zip",
-              "sha256": "6532bebd342943e80ce57db6fcc8186e4b89f4ecb523bf3d70dc677f12e6d50b"
+              "sha256": "a6c726f38ab802765ffe2685dded0fda284edd6dd3b3edcf8bbe9046915de77e"
             }
           }
         },
