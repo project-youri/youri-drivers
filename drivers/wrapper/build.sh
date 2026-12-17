@@ -85,15 +85,25 @@ EOF
 # Options from the upstream Dockerfile/build script (wrapper-bionic).
 meson setup "$WORK/build" "$WORK/src" --cross-file "$CROSS" \
   -Dbuildtype=release -Dcpp_rtti=false -Dgbm=disabled -Dopengl=false \
-  -Dllvm=disabled -Dshared-llvm=disabled -Dplatforms=x11 \
+  -Dllvm=disabled -Dshared-llvm=disabled -Dplatforms=android \
   -Dgallium-drivers= -Dxmlconfig=disabled -Dvulkan-drivers=wrapper
 
 ninja -C "$WORK/build" src/vulkan/wrapper/libvulkan_wrapper.so
+# Android has no X11/xcb: if the library still asks for them it can never load on a phone.
 
 LIB="$WORK/build/src/vulkan/wrapper/libvulkan_wrapper.so"
 [ -f "$LIB" ] || { echo "wrapper: $REPO@$REF produced no libvulkan_wrapper.so" >&2; exit 1; }
 
+if command -v llvm-readelf >/dev/null 2>&1 || [ -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" ]; then
+  READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+  if "$READELF" -d "$LIB" | grep -E "NEEDED.*(libxcb|libX11|libdrm)" ; then
+    echo "wrapper: library needs X11 libraries, it cannot load on Android" >&2; exit 1
+  fi
+fi
+
 mkdir -p "$WORK/pkg"
+# libvulkan_wrapper.so links libadrenotools.so (and its hook libraries), so they ship next to it.
+find "$WORK/build/subprojects/adrenotools" -name '*.so' -exec cp {} "$WORK/pkg/" \;
 "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
   -o "$WORK/pkg/libvulkan_wrapper.so" "$LIB"
 
