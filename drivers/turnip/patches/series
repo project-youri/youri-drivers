@@ -7,8 +7,9 @@
 #0004-turnip-kgsl-ubwc.patch
 #0005-turnip-kgsl-26.patch
 #0006-turnip-a6xx-ubwc.patch
-0007-turnip-android10-threads-compat.py
+#0007-turnip-android10-threads-compat.py
 # 0001-0003 repeat scripts the vendored build already runs. 0004-0006 do not apply on the pinned Mesa
 # (the vendored stack changes the same lines); they stay as files until rebased on the vendored tree.
+# 0007 is a C header pasted into a .py file, so it is not a script; it needs to become a patch that adds the header first.
 # Backlog, not applied:
 #   A710/A720/A722 chip ids and UBWC detection: drivers/turnip/vendor/banners/patches/710-720
