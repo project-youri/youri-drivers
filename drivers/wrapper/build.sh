@@ -96,7 +96,7 @@ LIB="$WORK/build/src/vulkan/wrapper/libvulkan_wrapper.so"
 
 if command -v llvm-readelf >/dev/null 2>&1 || [ -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" ]; then
   READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-  if "$READELF" -d "$LIB" | grep -E "NEEDED.*(libxcb|libX11|libdrm)" ; then
+  if "$READELF" -d "$LIB" | grep -E "NEEDED.*(libxcb|libX11)" ; then
     echo "wrapper: library needs X11 libraries, it cannot load on Android" >&2; exit 1
   fi
 fi
@@ -104,6 +104,8 @@ fi
 mkdir -p "$WORK/pkg"
 # libvulkan_wrapper.so links libadrenotools.so (and its hook libraries), so they ship next to it.
 find "$WORK/build/subprojects/adrenotools" -name '*.so' -exec cp {} "$WORK/pkg/" \;
+# It also needs libdrm.so, which Android does not have: the bionic build from the shims (it only needs libc).
+cp "$WORK/shims/libdrm.so" "$WORK/pkg/libdrm.so"
 "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
   -o "$WORK/pkg/libvulkan_wrapper.so" "$LIB"
 
