@@ -27,7 +27,7 @@
             "default": {
               "version": "58f2c55+p0",
               "asset": "youri-panvk.zip",
-              "sha256": "e553eef3b5a8d7f08400aec4e71288ee2450965ba5ca68e6d6d7d48971f82f75"
+              "sha256": "deaae3054b44fafcd9a8d178658faedbf271092c5301d6514043ebe39095a666"
             }
           }
         },
@@ -58,11 +58,20 @@
         "mali-g620",
         "mali-g720"
       ],
-      "status": "reserved",
+      "status": "untested",
       "env": {},
       "notes": "No geometry or tessellation shaders on G57 (v9); may not run DXVK.",
       "channels": {
-        "nightly": null,
+        "nightly": {
+          "tag": "nightly",
+          "builds": {
+            "default": {
+              "version": "11f03ca+p0",
+              "asset": "youri-malisx2.zip",
+              "sha256": "5f1c26ca1357ee6ed73452cd73301d7980d1ae9c1d20e9dacfbca0331ecfde16"
+            }
+          }
+        },
         "stable": null
       }
     },
@@ -92,11 +101,20 @@
       "library": "libvulkan_wrapper.so",
       "gpu_vendor": "any",
       "gpu_families": [],
-      "status": "reserved",
+      "status": "untested",
       "env": {},
       "notes": "Only needed if DXVK 2.x requires it on top of PanVK.",
       "channels": {
-        "nightly": null,
+        "nightly": {
+          "tag": "nightly",
+          "builds": {
+            "default": {
+              "version": "ac54448+p0",
+              "asset": "youri-wrapper.zip",
+              "sha256": "769ab889ad5316d5894cc811e52782162cb4577e91e40330057bdcf681775dab"
+            }
+          }
+        },
         "stable": null
       }
     }
