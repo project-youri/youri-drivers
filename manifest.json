@@ -27,7 +27,7 @@
             "default": {
               "version": "58f2c55+p0",
               "asset": "youri-panvk.zip",
-              "sha256": "deaae3054b44fafcd9a8d178658faedbf271092c5301d6514043ebe39095a666"
+              "sha256": "7b41176765e50afe0cd4142203efa809569feaedd174d1df4157e2cdf0abb4f3"
             }
           }
         },
@@ -68,7 +68,7 @@
             "default": {
               "version": "11f03ca+p0",
               "asset": "youri-malisx2.zip",
-              "sha256": "5f1c26ca1357ee6ed73452cd73301d7980d1ae9c1d20e9dacfbca0331ecfde16"
+              "sha256": "db9f93c641a94f52858f5c0a8fc113cd58eeaf7526482a018920166fe16ae0b4"
             }
           }
         },
@@ -86,11 +86,40 @@
         "adreno-7xx",
         "adreno-8xx"
       ],
-      "status": "reserved",
+      "status": "untested",
       "env": {},
       "notes": "Vendored build and patches. Variants: a7xx, a7xx-oneui, a8xx, a8xx-patched, unified.",
       "channels": {
-        "nightly": null,
+        "nightly": {
+          "tag": "nightly",
+          "builds": {
+            "a7xx-oneui": {
+              "version": "dbfb907+p0",
+              "asset": "youri-turnip-a7xx-oneui.zip",
+              "sha256": "f6f329da724364ed69298f7e483c353d11422f612ce5f0ba171c670ca1f68a83"
+            },
+            "a7xx": {
+              "version": "dbfb907+p0",
+              "asset": "youri-turnip-a7xx.zip",
+              "sha256": "2ec067cb7214ceebf3049ed04070aaa72abd0e92c2d1964cda64edac7142852e"
+            },
+            "a8xx-patched": {
+              "version": "dbfb907+p0",
+              "asset": "youri-turnip-a8xx-patched.zip",
+              "sha256": "1605a6a090893259d442f3691059dc041b12eb8ca9247e1397188618fee9b831"
+            },
+            "a8xx": {
+              "version": "dbfb907+p0",
+              "asset": "youri-turnip-a8xx.zip",
+              "sha256": "f2ae4da1339fe6e57b948e39480e3955ac2cf7a4aeaa05dc1def1c77f4146d5a"
+            },
+            "unified": {
+              "version": "dbfb907+p0",
+              "asset": "youri-turnip-unified.zip",
+              "sha256": "6532bebd342943e80ce57db6fcc8186e4b89f4ecb523bf3d70dc677f12e6d50b"
+            }
+          }
+        },
         "stable": null
       }
     },
@@ -111,7 +140,7 @@
             "default": {
               "version": "ac54448+p0",
               "asset": "youri-wrapper.zip",
-              "sha256": "769ab889ad5316d5894cc811e52782162cb4577e91e40330057bdcf681775dab"
+              "sha256": "54eb4107952e9bf3339aa3d71f326b18f2535a60ac71c6286dd3dfe74c85de9f"
             }
           }
         },
