@@ -33,6 +33,17 @@ git init -q mesa
 git -C mesa fetch -q --depth 1 "https://github.com/bmdhacks/armsx2-turnip.git" "$MESA_COMMIT"
 git -C mesa checkout -q FETCH_HEAD
 
+# Host tools for the geometry/tessellation stages (libpoly): mesa_clc and vtn_bindgen2, built from
+# the same Mesa checkout and put on PATH (upstream README, "Geometry and tessellation shaders").
+HOSTTOOLS="$WORK/hosttools"
+( cd mesa && meson setup build-host --prefix "$HOSTTOOLS" --buildtype release \
+    -Dllvm=enabled -Dmesa-clc=enabled -Dinstall-mesa-clc=true \
+    -Dvulkan-drivers= -Dgallium-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled \
+    -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dvideo-codecs= -Dtools= -Dbuild-tests=false \
+  && ninja -C build-host install )
+export PATH="$HOSTTOOLS/bin:$PATH"
+command -v mesa_clc vtn_bindgen2 >/dev/null || { echo "mesa_clc or vtn_bindgen2 missing after host build" >&2; exit 1; }
+
 # The upstream cross file names a fixed NDK path; point it at ours.
 sed -E "s#^ndk = '[^']*'#ndk = '${ANDROID_NDK_HOME}'#" cross/android-aarch64.ini > "$WORK/android-aarch64.ini"
 meson setup build-android --cross-file "$WORK/android-aarch64.ini" -Dpoly=enabled
