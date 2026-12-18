@@ -104,6 +104,22 @@ fi
 mkdir -p "$WORK/pkg"
 # libvulkan_wrapper.so links libadrenotools.so (and its hook libraries), so they ship next to it.
 find "$WORK/build/subprojects/adrenotools" -name '*.so' -exec cp {} "$WORK/pkg/" \;
+# The adrenotools meson build leaves its hook libraries out, but the loader asks for libhook_impl.so and
+# libmain_hook.so (and the optional redirect/alloc hooks) next to the wrapper: build them from the same checkout.
+HOOKSRC="$(find "$WORK/src/subprojects" -path '*src/hook/hook_impl.cpp' -print -quit | xargs -r dirname)"
+[ -n "$HOOKSRC" ] || { echo "wrapper: adrenotools hook sources not found" >&2; exit 1; }
+ATROOT="$(cd "$HOOKSRC/../.." && pwd)"
+NDKBIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+HCC="$NDKBIN/aarch64-linux-android30-clang"; HCXX="$NDKBIN/aarch64-linux-android30-clang++"
+LNS="$ATROOT/lib/linkernsbypass"
+"$HCXX" -shared -fPIC -O2 -std=c++17 -fvisibility=hidden -Wl,-soname,libhook_impl.so \
+  -I"$ATROOT/include" -I"$LNS" "$HOOKSRC/hook_impl.cpp" "$LNS/android_linker_ns.cpp" "$LNS/elf_soname_patcher.cpp" \
+  -llog -ldl -o "$WORK/pkg/libhook_impl.so"
+for h in main_hook file_redirect_hook gsl_alloc_hook; do
+  "$HCC" -shared -fPIC -O2 -fvisibility=hidden -Wl,-z,global -Wl,-soname,lib$h.so -I"$HOOKSRC" -I"$ATROOT/include" \
+    "$HOOKSRC/$h.c" -L"$WORK/pkg" -lhook_impl -o "$WORK/pkg/lib$h.so"
+done
+for h in hook_impl main_hook file_redirect_hook gsl_alloc_hook; do [ -f "$WORK/pkg/lib$h.so" ] || { echo "wrapper: lib$h.so missing" >&2; exit 1; }; done
 # It also needs libdrm.so, which Android does not have: the bionic build from the shims (it only needs libc).
 cp "$WORK/shims/libdrm.so" "$WORK/pkg/libdrm.so"
 # libcutils.so and libhardware.so are not reachable from an app's linker namespace: small replacements for the
