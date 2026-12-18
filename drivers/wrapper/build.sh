@@ -112,13 +112,14 @@ ATROOT="$(cd "$HOOKSRC/../.." && pwd)"
 NDKBIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 HCC="$NDKBIN/aarch64-linux-android30-clang"; HCXX="$NDKBIN/aarch64-linux-android30-clang++"
 LNS="$ATROOT/lib/linkernsbypass"
-"$HCXX" -shared -fPIC -O2 -std=c++17 -fvisibility=hidden -Wl,-soname,libhook_impl.so \
+"$HCXX" -shared -fPIC -O2 -std=c++17 -fvisibility=hidden -static-libstdc++ -Wl,-soname,libhook_impl.so \
   -I"$ATROOT/include" -I"$LNS" "$HOOKSRC/hook_impl.cpp" "$LNS/android_linker_ns.cpp" "$LNS/elf_soname_patcher.cpp" \
   -llog -ldl -o "$WORK/pkg/libhook_impl.so"
 for h in main_hook file_redirect_hook gsl_alloc_hook; do
   "$HCC" -shared -fPIC -O2 -fvisibility=hidden -Wl,-z,global -Wl,-soname,lib$h.so -I"$HOOKSRC" -I"$ATROOT/include" \
     "$HOOKSRC/$h.c" -L"$WORK/pkg" -lhook_impl -o "$WORK/pkg/lib$h.so"
 done
+if readelf -d "$WORK/pkg/libhook_impl.so" | grep -q 'libc++_shared'; then echo "wrapper: libhook_impl.so still needs libc++_shared.so" >&2; exit 1; fi
 for h in hook_impl main_hook file_redirect_hook gsl_alloc_hook; do [ -f "$WORK/pkg/lib$h.so" ] || { echo "wrapper: lib$h.so missing" >&2; exit 1; }; done
 # It also needs libdrm.so, which Android does not have: the bionic build from the shims (it only needs libc).
 cp "$WORK/shims/libdrm.so" "$WORK/pkg/libdrm.so"
